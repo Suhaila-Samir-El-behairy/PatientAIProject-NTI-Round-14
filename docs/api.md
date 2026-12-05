@@ -2,9 +2,14 @@
 
 Base URL (dev): `http://localhost:8000`. Interactive docs: `/docs` (Swagger) and `/redoc`.
 
-> Pilot status: no authentication yet (phone OTP and staff SSO are planned, see
-> [technical framework §9](technical-framework.md#9-security-and-compliance-architecture)).
-> Run on synthetic data only.
+> Pilot status:
+> - **Patients:** a phone number typed in chat is verified with an SMS one-time code before the patient's file is opened.
+> - **Staff:** endpoints need the shared `X-Staff-Key`. Hospital SSO is planned, see
+>   [technical framework §9](technical-framework.md#9-security-and-compliance-architecture).
+> - **Twilio:** webhooks must be signed.
+> - **Data:** run on synthetic data only ([DPIA](dpia.md)).
+>
+> Every response carries an `X-Request-ID` header; quote it when reporting a problem.
 
 ## `GET /health`
 
@@ -23,7 +28,7 @@ returned `session_id` with every following message.
 | ------------ | ------ | -------- | ------------------------------------------------------ |
 | `text`       | string | yes      | 1–2000 characters, Arabic or English                   |
 | `session_id` | string | no       | Omit to start a new session                            |
-| `phone`      | string | no       | Known number (e.g. logged-in user); skips the phone question. Egyptian mobile, `01…`, `+20…` or `0020…` |
+| `phone`      | string | no       | Known number; skips the phone question (still verified by SMS code). Egyptian mobile, `01…`, `+20…` or `0020…` |
 | `language`   | `ar-EG` \| `ar-MSA` \| `en` | no | Default: detected from the first message |
 
 **Response**
@@ -33,7 +38,7 @@ returned `session_id` with every following message.
 | `session_id`   | string          |                                                             |
 | `replies`      | list[string]    | Assistant messages for this turn, in order                  |
 | `current_step` | string          | State-machine step (`identify`, `consent`, `triage`, `schedule`, `end`, `refuse`, …) |
-| `awaiting`     | string \| null  | What the assistant is waiting for: `phone`, `consent`, `triage`, `slot` |
+| `awaiting`     | string \| null  | What the assistant is waiting for: `phone`, `otp` (the 6-digit SMS code), `consent`, `triage`, `slot` |
 | `end_session`  | bool            | `true` when the conversation is finished                    |
 | `band`         | string \| null  | Triage band once assessed                                   |
 | `next_action`  | string \| null  | Triage next action once assessed                            |
@@ -46,7 +51,16 @@ returned `session_id` with every following message.
 | ------ | ----------------------------------------------------------------- |
 | 404    | `session_id` not found (omit it to start a new session)           |
 | 422    | Invalid body (empty text, bad phone number)                       |
-| 503    | The LLM is unavailable (e.g. `GOOGLE_API_KEY` not set). The turn is not saved; retry the same message. Emergencies never need the LLM and still work. |
+| 429    | More than `RATE_LIMIT_PER_MINUTE` (30) messages a minute from one client; `Retry-After: 60` |
+| 503    | Only with `SYMPTOM_EXTRACTOR=llm`: the LLM is unavailable. The turn is not saved; retry. In the default `auto` mode an LLM failure falls back to the keyword extractor instead (cautious "degraded mode"). Emergencies never need the LLM. |
+
+**Phone verification (chat).** When a phone number is given (typed or in `phone`):
+1. The assistant sends a 6-digit code by SMS and answers with `"awaiting": "otp"`.
+2. The patient types the code. Arabic digits are accepted.
+3. The code is valid for 5 minutes, with 3 tries. Only a hash of the code is kept.
+4. If the code is not entered correctly, the conversation continues **without** opening a patient file.
+
+Voice and SMS use the caller ID, so there is no code there.
 
 **Example**
 
@@ -57,6 +71,10 @@ curl -s localhost:8000/chat -H 'content-type: application/json' \
 
 curl -s localhost:8000/chat -H 'content-type: application/json' \
   -d '{"session_id": "…", "text": "01100000002"}'
+# -> "I've sent a 6-digit code by SMS to 011*****002", "awaiting": "otp"
+
+curl -s localhost:8000/chat -H 'content-type: application/json' \
+  -d '{"session_id": "…", "text": "123456"}'
 # -> greeting + consent question, "awaiting": "consent"
 
 curl -s localhost:8000/chat -H 'content-type: application/json' \
@@ -68,15 +86,29 @@ curl -s localhost:8000/chat -H 'content-type: application/json' \
 # -> booking confirmation, "appointment": {...}, "end_session": true
 ```
 
-## Staff: pager (`/pages`)
+## Staff: pager (`/pages`) and admin (`/admin`)
 
-Pilot only, **no authentication yet**.
+Every staff call needs the header `X-Staff-Key: <STAFF_API_KEY>`:
+- a missing or wrong key returns **401**;
+- if `STAFF_API_KEY` is unset, these endpoints are off and return **403**.
+
+Production plan: hospital SSO.
 
 | Method | Path                     | Purpose                                                   |
 | ------ | ------------------------ | --------------------------------------------------------- |
 | GET    | `/pages?status=open`     | List pages (`open`, `acknowledged`, `unacknowledged`, `queued`) with SBAR summary and attempts |
 | GET    | `/pages/{page_id}`       | One page                                                   |
 | POST   | `/pages/{page_id}/ack`   | Body `{"contact_id": "D011"}`. Only contacts on that page's chain (403 otherwise) |
+| GET    | `/admin/sessions?active=true` | Session summaries (band, appointment, page, end reason); no message text |
+| GET    | `/admin/sessions/{id}/trace` | The agent decisions of one session, as readable lines (technical framework §10.1); no message text |
+| GET    | `/admin/sms/outbox`      | Dev/demo: SMS "sent" without Twilio credentials (verification codes, confirmations) |
+
+## Monitoring
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| GET | `/metrics` | Prometheus format, aggregate counters only (turns, latency, bands, red flags, pages, bookings, SMS, guardrail blocks, HTTP). Restrict to the monitoring network |
+
 
 If nobody acknowledges within `EMERGENCY_SLA_SECONDS` (30), the next contact is paged:
 emergency `D011 → D012 → N001` (charge nurse), urgent review `D003 → D002 → N001`.

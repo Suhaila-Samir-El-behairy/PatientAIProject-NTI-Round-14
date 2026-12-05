@@ -13,9 +13,10 @@ Escalation) coordinated by a LangGraph orchestrator.
 | --- | --- |
 | [docs/business-proposal.md](docs/business-proposal.md) | Problem, solution, patient journey, ethics |
 | [docs/technical-framework.md](docs/technical-framework.md) | Architecture, agent contracts, RAG, data, testing, phases |
-| [docs/dpia.md](docs/dpia.md) | Data protection impact assessment (to do) |
+| [docs/dpia.md](docs/dpia.md) | Data protection impact assessment (Law 151/2020) |
+| [docs/evaluation-report.md](docs/evaluation-report.md) | Phase 5 results against every pass criterion (generated) |
 | [docs/api.md](docs/api.md) | HTTP API reference (`/chat`, `/pages`, voice + SMS webhooks) |
-| [docs/runbook.md](docs/runbook.md) | Operations runbook (to do) |
+| [docs/runbook.md](docs/runbook.md) | Operations runbook: start, alerts, incidents |
 
 ## Quickstart
 
@@ -27,6 +28,9 @@ python scripts/seed_kb.py     # index the clinical knowledge base
 uvicorn apps.api.main:app --reload
 pytest
 python -m apps.eval.triage_accuracy   # triage gold-set report
+python -m apps.eval.report            # all pass criteria (tests, triage, RAG, red team, load, latency)
+python scripts/demo.py                # scripted journeys + staff view, no API key needed
+python scripts/load_test.py           # 50 concurrent patients, in-process
 python scripts/generate_patients.py   # regenerate synthetic patients (deterministic)
 ```
 
@@ -61,9 +65,11 @@ python scripts/simulate_call.py                    # type what the caller says (
 | 2. Orchestrator + History | Done: LangGraph state machine (identify → consent → history → triage → route), red-flag and human-handoff shortcuts at any step, consent records (Law 151), hash-chained audit log, History agent on 50 synthetic patients with episodic memory, `POST /chat` |
 | 3. Scheduling + Escalation | Done: mock calendar (10 clinics, Cairo time, Sun–Thu + Sat), slot proposal + booking by band window, specialty routing with GP fallback, mock pager with SBAR summary and 30 s SLA watchdog walking the on-call chain, staff `/pages` endpoints, output guardrail on every reply, golden journeys (green/yellow/orange/red) end-to-end |
 | 4. Voice + SMS | Done: Twilio voice webhooks (Egyptian-Arabic speech in, spoken replies out, re-prompts on silence / low confidence, emergency bridge to on-call), inbound SMS conversations, Communication agent sending ≤2-segment booking SMS, webhook signature checks, Whisper + ElevenLabs adapters, call simulator. Real calls need your Twilio account (see below) |
-| 5. Eval + Hardening | Next |
+| 5. Eval + Hardening | Done: evaluation report for every pass criterion ([results](docs/evaluation-report.md)), held-out gold cases (52 total, 98% agreement, 0 under-triage), offline RAG eval, automated red team (61 cases, 6 categories) and the fixes it drove (Franco-Arabic and paraphrased red flags, overdose category, prescription/dose guardrail, SMS code before opening a chat patient's file), keyword fallback when the LLM is down, slot holds for concurrent patients, staff API key, rate limit, idle-session expiry, Prometheus metrics + Grafana dashboard + alerts, redacted JSON logs, staff session traces, load test (p95 1.4 s at 50 users), DPIA, runbook, demo script |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
+> Not demo-blocking but **not done**: clinician sign-off, a manual red team, and the PDPC licence and
+> cross-border authorisation needed before any real patient data ([DPIA](docs/dpia.md)).
 
 ### Not yet verified against real services
 
@@ -71,7 +77,9 @@ The tests cover our side of every integration with fakes. These still need a rea
 
 | Item | Why unchecked | How to check |
 | --- | --- | --- |
-| Live Gemini symptom extraction | No `GOOGLE_API_KEY` in the dev environment | Add the key to `.env`, run `python -m apps.eval.triage_accuracy` and a few `/chat` conversations |
+| Live Gemini symptom extraction | No `GOOGLE_API_KEY` in the dev environment | Add the key to `.env`; run a few `/chat` conversations and `python -m apps.eval.ragas_eval` (Ragas with an LLM judge, never run yet) |
+| Load with the real LLM | The load test simulates the LLM with a 1 s delay | `pip install '.[load]'`, then run Locust (`scripts/locustfile.py`) against a server with the key |
+| Prometheus / Grafana containers | Images can't be pulled here; configs only validated | `docker compose --profile observability up`, open Grafana on :3000 |
 | Real phone calls | Needs a Twilio account and number | Follow "Real phone calls (Twilio)" above and call the number |
 | Twilio recognition of Egyptian Arabic (`ar-EG`) | Needs real calls | Call with typical phrases; check `SpeechResult` / `Confidence` in the Twilio call log; tune `VOICE_MIN_CONFIDENCE` |
 | Arabic `<Say>` voice `Google.ar-XA-Wavenet-B` | Voice names vary by Twilio account | Twilio console → Voice → Text-to-speech; change `VOICE_NAME_AR` if needed |

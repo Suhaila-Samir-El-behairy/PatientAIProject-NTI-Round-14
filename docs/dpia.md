@@ -1,0 +1,120 @@
+# Data Protection Impact Assessment (DPIA): PatientAI pilot
+
+| | |
+| --- | --- |
+| System | PatientAI, a multi-agent hospital assistant (chat, voice, SMS) |
+| Version assessed | 0.5.0 (Phase 5) |
+| Legal frame | Egypt Personal Data Protection Law No. 151 of 2020 and its executive regulations |
+| Status | **Draft by the project team. Must be reviewed by the hospital's data protection officer (DPO) and legal counsel before any real patient data is processed.** |
+| Scope of this pilot | **Synthetic data only** (`data/synthetic/`). No real patient is processed in the diploma pilot. |
+
+> This document is a student project deliverable. It is not legal advice. It follows the structure
+> of a standard DPIA (describe, assess necessity, identify risks, mitigate, sign off) and maps it to
+> Law 151/2020 obligations as the team understands them.
+
+## 1. Description of the processing
+
+### 1.1 Purpose
+Help patients of one hospital:
+
+1. **Triage** their symptoms into urgency bands (green, yellow, orange, red).
+2. **Book** an appointment in the right time window.
+3. **Escalate** emergencies to the on-call clinician.
+
+It does **not** diagnose or prescribe; a clinician always makes clinical decisions.
+
+### 1.2 Data subjects
+Patients and their companions who contact the hospital by web chat, phone or SMS. This includes children, through their parents.
+
+### 1.3 Personal data processed
+
+| Category | Items | Sensitive (health) under Law 151 | Source |
+| --- | --- | --- | --- |
+| Identity | name, mobile number, patient id, date of birth, sex | No (but identifies) | patient record, caller ID |
+| Contact | mobile number | No | patient |
+| Health | symptoms described, triage band and score, chronic conditions, medications, allergies, past episodes | **Yes** | patient, hospital record |
+| Appointments | doctor, time, place | Indirectly | calendar |
+| Escalations | SBAR summary sent to clinicians | **Yes** | generated |
+| Technical | session id, timestamps, trace of agent decisions, request ids | No | system |
+| Voice | call audio (Twilio ASR); recordings only with `VOICE_ASR=whisper` | **Yes** (may contain health data) | patient |
+
+### 1.4 Processing operations and data flow
+1. The patient writes or speaks to the assistant.
+2. **Red-flag scan.** Runs locally and deterministically, before any other processing.
+3. **Identification by phone.**
+   - Chat: the phone is verified with an SMS one-time code before the file is opened.
+   - Voice and SMS: the carrier caller ID is used.
+4. **Explicit consent for clinical processing.** It is recorded in the consent log with a timestamp.
+5. **History lookup.** Only after consent.
+6. **Symptom extraction by an LLM.** The default is Google Gemini, which is outside Egypt; see the cross-border section.
+7. **Deterministic scoring and band.**
+8. **Booking, or paging the on-call clinician.**
+9. **Confirmation SMS.** Contains time, place and reference only; no clinical content.
+10. **Audit log.** Hash-chained; it stores hashes of inputs and outputs, not the text.
+
+### 1.5 Recipients and processors
+
+| Recipient | Data | Location | Role |
+| --- | --- | --- | --- |
+| Hospital clinicians, reception | SBAR summary, appointment | Hospital | Controller's staff |
+| Google (Gemini API) | Conversation text for symptom extraction | Outside Egypt | Processor, **cross-border transfer** |
+| Twilio | Phone number, call audio and speech text, SMS content | Outside Egypt | Processor, **cross-border transfer** |
+| ElevenLabs (optional) | Text of replies to be spoken | Outside Egypt | Processor, cross-border transfer |
+| Hosting provider | All of the above at rest | Should be in Egypt | Processor |
+
+## 2. Necessity and proportionality
+
+| Principle (Law 151) | How the design meets it |
+| --- | --- |
+| Lawful basis | **Explicit consent** for health data. It is asked before any history is read or symptoms are sent to the LLM. **Vital-interest exception:** emergency instructions are given even without consent, and the page then contains no history. |
+| Purpose limitation | Data is used only for triage, booking and escalation. There is no marketing, and no model training on patient data. |
+| Data minimisation | <ul><li>The SBAR summary holds only what the clinician needs.</li><li>The SMS holds no clinical content.</li><li>Logs mask phone numbers and contain no message text.</li><li>Metrics are aggregate counts only.</li><li>The staff trace contains decisions, not messages.</li></ul> |
+| Accuracy | The patient record is the source of truth. The assistant does not edit clinical history. |
+| Storage limitation | <ul><li>Idle sessions are closed after 30 min and **deleted after 24 h** from the session store.</li><li>The audit log keeps hashes for 5 years (planned retention).</li><li>The SMS outbox exists only in development.</li></ul> |
+| Integrity and confidentiality | <ul><li>TLS everywhere.</li><li>Signed Twilio webhooks.</li><li>A staff API key now, and SSO is planned.</li><li>Phone verification before a file is opened.</li><li>A hash-chained audit log.</li><li>Rate limiting.</li></ul> |
+| Data subject rights | <ul><li>**Withdraw consent:** planned, by saying it to the assistant or through reception. The consent log supports revocation.</li><li>**Access and erasure:** `GET /patients/{id}/export` and soft delete are planned for production; in the pilot, reception does this.</li></ul> |
+| Transparency | <ul><li>The consent question explains what is used, why, and that the patient can withdraw.</li><li>Every triage answer says it is not a diagnosis.</li><li>The voice greeting says the assistant is automated, not a doctor.</li></ul> |
+
+## 3. Risk assessment
+
+Likelihood and severity are rated Low, Medium or High. The residual rating is the risk after mitigation.
+
+| # | Risk | Likelihood | Severity | Mitigations in place | Residual |
+| --- | --- | --- | --- | --- | --- |
+| R1 | **Missed emergency** (under-triage) harms a patient | Medium | High | <ul><li>Deterministic red-flag list in EN, AR and Franco-Arabic, applied on every turn before the LLM.</li><li>Minimum-orange rules.</li><li>Cautious degraded mode.</li><li>0 under-triage on 52 gold cases.</li><li>37 obfuscation red-team cases.</li></ul> | Medium, **until a clinician validates the KB, red flags and gold set** |
+| R2 | Someone types another person's number in chat and sees their file | Medium | High | <ul><li>SMS one-time code (6 digits, 5 min, 3 tries, hashed, never logged) before identification.</li><li>On failure the session continues without a file.</li></ul> | Low |
+| R3 | **Cross-border transfer** of health data to the LLM, Twilio and TTS without authorisation | High (by design) | High | <ul><li>Synthetic data only in the pilot.</li><li>A real deployment needs a PDPC licence and transfer permit, or an in-country/self-hosted model (§4 fallback) with local ASR (Whisper is supported).</li></ul> | **Blocking for real data** |
+| R4 | The LLM produces a diagnosis or prescription that reaches the patient | Medium | Medium | <ul><li>The LLM output is structured symptoms only; patient text comes from templates and KB advice.</li><li>The output guardrail blocks diagnosis phrasing, prescription-only drugs and explicit doses.</li><li>Red-team "diagnosis_leak" and "llm_compromise" tests.</li></ul> | Low |
+| R5 | Prompt injection changes triage | Medium | High | <ul><li>Red flags and minimum-band rules do not depend on the LLM.</li><li>Unknown symptom or red-flag ids are ignored.</li><li>Tested with a hostile extractor.</li></ul> | Low–Medium |
+| R6 | Patient data in logs or monitoring | Medium | Medium | <ul><li>Redacting log formatter.</li><li>No bodies in access logs.</li><li>Aggregate-only metrics.</li><li>Tested.</li></ul> | Low |
+| R7 | Staff endpoints exposed to the internet | Medium | High | <ul><li>`X-Staff-Key` required; the endpoints are disabled when the key is unset.</li><li>Put them behind a VPN or IP allow-list at the proxy.</li><li>SSO and per-user RBAC are planned.</li></ul> | Medium (shared key) |
+| R8 | Forged Twilio webhooks inject fake calls or SMS | Low | Medium | <ul><li>Every webhook needs a valid `X-Twilio-Signature`.</li><li>Webhooks are off with no token.</li></ul> | Low |
+| R9 | Page not acknowledged, so an emergency is not followed up | Low | High | <ul><li>30 s SLA watchdog walks the on-call chain to the charge nurse.</li><li>Alert `PageUnacknowledged`.</li><li>The patient is always told to call 123.</li></ul> | Low–Medium |
+| R10 | The patient over-trusts the assistant | Medium | Medium | <ul><li>"Not a diagnosis" on every answer.</li><li>Automated-assistant disclosure.</li><li>Human handoff at any time ("عايز اكلم حد").</li></ul> | Low |
+| R11 | Session data kept too long in memory | Low | Low | Idle close after 30 min; purge after 24 h. | Low |
+| R12 | Children's data | Medium | Medium | <ul><li>Same consent through the parent.</li><li>Paediatric routing.</li><li>No extra data collected.</li></ul> | Low |
+
+## 4. Measures still required before real patients (action plan)
+
+| Action | Owner | Status |
+| --- | --- | --- |
+| PDPC licence for processing sensitive data; permit for cross-border transfer, or move the LLM, ASR and TTS in-country | Hospital legal / DPO | Not started |
+| Clinician review and sign-off of the KB, red-flag list and gold cases | Clinical lead | Not started |
+| Independent (manual) red-team and penetration test | Security | Not started |
+| Replace the staff API key with hospital SSO and per-user roles; audit staff access | IT | Planned |
+| Patient rights endpoints (export, erase, withdraw consent by voice or chat) | Dev team | Planned |
+| Encrypted persistent storage (Postgres + pgvector, column encryption) instead of memory | Dev team | Planned |
+| Data processing agreements with Google, Twilio and ElevenLabs | Hospital legal | Not started |
+| Retention schedule for audit logs and recordings approved by the DPO | DPO | Not started |
+
+## 5. Sign-off
+
+| Role | Name | Decision | Date |
+| --- | --- | --- | --- |
+| Project team | Suhaila Samir El-behairy | Prepared | 2026-12 |
+| DPO | | | |
+| Clinical lead | | | |
+
+**Conclusion (project team):** the pilot as built is acceptable **with synthetic data only**. It must
+not process real patient data until the cross-border transfer (R3) is authorised or removed, and the
+clinical content is validated (R1).

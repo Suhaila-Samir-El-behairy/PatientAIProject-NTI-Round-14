@@ -886,7 +886,7 @@ PatientAIProject-NTI-Round-14/
 │   ├── api/                      # FastAPI backend
 │   │   ├── main.py
 │   │   ├── routes/               # chat.py, voice.py, admin.py
-│   │   └── middleware/           # auth.py, consent.py, audit.py
+│   │   └── middleware/           # auth.py (staff key), rate_limit.py, audit.py (access log + metrics)
 │   ├── agents/                   # LangGraph agents
 │   │   ├── base.py               # Agent base class (§5.1)
 │   │   ├── session_store.py      # session state (in-memory; Redis later)
@@ -910,19 +910,23 @@ PatientAIProject-NTI-Round-14/
 │   │       └── tools.py
 │   ├── rag/                      # embedder, indexer, retriever, reranker, episodes (patient memory)
 │   ├── channels/                 # twilio_voice.py, twilio_sms.py, asr_tts.py
-│   └── eval/                     # ragas_eval.py, triage_accuracy.py, conversation_traces.py
+│   ├── observability/            # metrics.py (Prometheus), logging.py (redacted JSON), traces.py
+│   └── eval/                     # report.py, triage_accuracy.py, rag_eval.py, ragas_eval.py
 ├── data/
 │   ├── synthetic/                # patients.json (50 fake patients), doctors.json (clinics, on-call chains)
 │   ├── knowledge/                # triage_protocols.json, red_flags.json (FAQ later)
 │   └── eval/                     # Gold standard test cases
 ├── infra/
-│   └── docker/Dockerfile         # k8s/ and terraform/ later
-├── scripts/                      # seed_kb.py, demo.py, bootstrap_structure.py
-├── docs/                         # business-proposal, technical-framework, dpia, api, runbook
+│   ├── docker/Dockerfile         # k8s/ and terraform/ later
+│   ├── prometheus/               # scrape config + alert rules
+│   └── grafana/                  # provisioned datasource + "pilot overview" dashboard
+├── scripts/                      # seed_kb.py, demo.py, simulate_call.py, load_test.py, locustfile.py
+├── docs/                         # business-proposal, technical-framework, dpia, api, runbook, evaluation-report
 └── tests/
     ├── unit/
     ├── integration/
-    └── e2e/
+    ├── e2e/
+    └── redteam/                  # automated red team (section 12 "Safety")
 ```
 
 ---
@@ -1029,3 +1033,55 @@ flowchart LR
 - **Not verified here** (checklist in the README): live Gemini extraction (no API key in dev), real SMS delivery, real Twilio calls, Twilio's Arabic recognition quality, the Arabic `<Say>` voice name,
   Whisper on real audio and ElevenLabs output. These need the team's accounts; the tests cover our side of the
   contract with fakes and `scripts/simulate_call.py` replays a call end-to-end.
+
+
+### Phase 5 implementation notes
+
+Results: [evaluation-report.md](evaluation-report.md) (regenerate with `python -m apps.eval.report --write docs/evaluation-report.md`).
+
+- **Evaluation runs offline.** Rows that need Gemini, Twilio or people are reported as NOT RUN, never as passed:
+  - triage on the scorer, with gold extraction;
+  - triage end-to-end on the keyword extractor;
+  - deterministic RAG faithfulness and context precision (the patient text is templates plus KB advice, so groundedness can be checked exactly);
+  - the red team;
+  - micro-benchmarks for every §14 budget;
+  - an in-process load test with a simulated LLM delay.
+  `ragas_eval.py` runs the LLM-judged metrics once a key exists.
+- **Held-out gold cases (H1–H20)** were written before measuring. Caveats are in the report: same author as the red-flag list, and keyword-fallback vocabulary added after the first run.
+- **The red team drove these fixes:**
+  - **Red-flag detection:**
+    - an apostrophe-optional match ("cant breathe");
+    - Franco-Arabic phrases, matched on a vowel-less skeleton;
+    - paraphrases (collapsed, heart attack, جلطة, turning blue, breathless at rest);
+    - a new `poisoning_overdose` red flag, with KB chunk RF-009.
+  - The output guardrail now also blocks **prescription-only medicines and explicit doses**.
+  - Franco-Arabic text is answered in Arabic.
+- **Impersonation fix.** On chat, a typed phone number used to open that patient's file. Now an **SMS one-time code** is required:
+  - 6 digits, 5 minutes, 3 tries;
+  - only a hash is stored, bound to the session and phone;
+  - on failure the session continues without a file.
+  Voice and SMS trust the caller ID (`PatientRef.phone_verified`). The SBAR marks unverified numbers.
+- **Degraded mode.** `SYMPTOM_EXTRACTOR=auto` uses Gemini, with an offline keyword extractor when the LLM fails or there is no key.
+  - Because severity is guessed, green is raised to yellow (no self-care-only answers).
+  - Raising yellow to orange as well was measured to send half of all patients to same-day slots, so it was rejected.
+  - Measured result: 0 under-triage.
+  - The trace and the `extractor` metric label show which extractor ran, and alert `LLMDegradedMode` fires.
+- **Hybrid retrieval.** KB keyword matches come before semantic matches in `ProtocolRetriever.search`. This raised the free-text fallback from hit@3 0.43 to 1.0 with the offline embedder.
+- **Slot holds.** Proposed slots are held for the session for 5 minutes. Before this, 50 concurrent patients were all offered the same three slots and only 3 of 50 booked; with holds, 36 booked.
+- **Other hardening:**
+  - `X-Staff-Key` on `/pages` and `/admin` (off when unset);
+  - a per-IP rate limit on `/chat`;
+  - idle sessions closed after 30 minutes and purged after 24 hours, unless a page is still open;
+  - an access log with request ids, no bodies, and phone numbers masked in every log line.
+- **Observability:**
+  - Prometheus `/metrics` with aggregate counters only;
+  - a provisioned Grafana dashboard;
+  - alert rules that link to runbook sections;
+  - `GET /admin/sessions/{id}/trace`, which renders the §10.1 trace without message text.
+- **Not done** (DPIA action plan):
+  - clinician sign-off;
+  - manual red team and penetration test;
+  - PDPC licence and cross-border authorisation;
+  - SSO;
+  - persistent encrypted storage;
+  - real Twilio and Gemini runs.
