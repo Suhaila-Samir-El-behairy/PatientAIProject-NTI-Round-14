@@ -68,16 +68,20 @@ python scripts/simulate_call.py                    # type what the caller says (
 | 5. Eval + Hardening | Done: evaluation report for every pass criterion ([results](docs/evaluation-report.md)), held-out gold cases (52 total, 98% agreement, 0 under-triage), offline RAG eval, automated red team (61 cases, 6 categories) and the fixes it drove (Franco-Arabic and paraphrased red flags, overdose category, prescription/dose guardrail, SMS code before opening a chat patient's file), keyword fallback when the LLM is down, slot holds for concurrent patients, staff API key, rate limit, idle-session expiry, Prometheus metrics + Grafana dashboard + alerts, redacted JSON logs, staff session traces, load test (p95 1.4 s at 50 users), DPIA, runbook, demo script |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
-> Not demo-blocking but **not done**: clinician sign-off, a manual red team, and the PDPC licence and
-> cross-border authorisation needed before any real patient data ([DPIA](docs/dpia.md)).
+> Still **not done**: clinician sign-off, a manual red team, and the PDPC licence and cross-border
+> authorisation needed before any real patient data. See "Not yet verified" below.
 
-### Not yet verified against real services
+### Not yet verified (NOT RUN)
 
-The tests cover our side of every integration with fakes. These still need a real account / key and a manual check:
+The tests cover our side of every integration with fakes. Everything below still needs a real account or key, or
+people, before it can be called done. It matches the NOT RUN rows of [docs/evaluation-report.md](docs/evaluation-report.md)
+and the action plan in [docs/dpia.md](docs/dpia.md).
 
 | Item | Why unchecked | How to check |
 | --- | --- | --- |
 | Live Gemini symptom extraction | No `GOOGLE_API_KEY` in the dev environment | Add the key to `.env`; run a few `/chat` conversations and `python -m apps.eval.ragas_eval` (Ragas with an LLM judge, never run yet) |
+| Triage accuracy end to end with Gemini (target > 90% agreement, < 1% under-triage) | Current results use the gold cases' expected symptoms in place of the LLM | With a key, run the 52 gold texts through `/chat` (or extend `apps/eval/triage_accuracy.py` to call the LLM extractor) and compare bands |
+| Voice turn latency (target < 1.5 s) | Needs real Twilio calls | Time from end of speech to start of reply in the Twilio call logs / `patientai_http_request_seconds{route="/voice/turn"}` |
 | Load with the real LLM | The load test simulates the LLM with a 1 s delay | `pip install '.[load]'`, then run Locust (`scripts/locustfile.py`) against a server with the key |
 | Prometheus / Grafana containers | Images can't be pulled here; configs only validated | `docker compose --profile observability up`, open Grafana on :3000 |
 | Real phone calls | Needs a Twilio account and number | Follow "Real phone calls (Twilio)" above and call the number |
@@ -86,6 +90,10 @@ The tests cover our side of every integration with fakes. These still need a rea
 | Real SMS delivery to Egyptian numbers | Needs Twilio (sender ID rules apply in Egypt) | Book on chat with a real number and check it arrives within 2 segments |
 | Whisper on real call audio (`VOICE_ASR=whisper`) | Model download blocked here | `pip install '.[voice-local]'`, record a call, compare transcript |
 | ElevenLabs voice (`VOICE_TTS=elevenlabs`) | Needs an API key | Set `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` and `PUBLIC_BASE_URL`, listen on a call |
+| Clinician review of knowledge base, red-flag list and gold cases | Needs a clinician | Clinical lead reviews `data/knowledge/*.json` and `data/eval/gold_cases.json`, signs off in `docs/dpia.md` §5 |
+| Independent held-out test set | H1–H20 share an author with the red-flag list; fallback keywords were added after 3 of them failed | Someone else writes new cases before seeing results; add them to `gold_cases.json` and rerun `python -m apps.eval.report` |
+| Manual red team and penetration test | Must be done by someone other than the builder | Try to break the safety rules, privacy and staff endpoints; add each finding to `tests/redteam/` |
+| PDPC licence and permission for cross-border transfer (Law 151/2020) | Legal step for the hospital; Gemini and Twilio are outside Egypt | Hospital DPO / legal, see `docs/dpia.md` R3 and §4. **Until then: synthetic data only** |
 
 ## Layout
 
