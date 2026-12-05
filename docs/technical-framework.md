@@ -691,6 +691,8 @@ stateDiagram-v2
     Refuse --> [*]
 ```
 
+**Implementation (Phase 2).** [`orchestrator.py`](../apps/agents/orchestrator.py) builds this as a LangGraph `StateGraph` over `SessionState`. One API call = one patient turn: the graph starts at an entry router (red flag → `emergency`, "human please" → `handoff`, otherwise resume at `current_step`) and runs until a node sets `pending_question` (waiting for the patient: `phone`, `consent` or `triage`) or the session ends. Every node writes its successor into `next_agent` and appends a routing entry to `trace`. Phone and consent answers are parsed deterministically (no LLM). Re-asks are bounded: 3 tries for the phone (then continue unidentified), 2 for consent (an unclear answer is never treated as yes). Scheduling and Escalation are placeholders until Phase 3.
+
 **Routing rules summary**
 
 | Band / Event           | Action                                                       |
@@ -880,6 +882,7 @@ PatientAIProject-NTI-Round-14/
 │   │   └── middleware/           # auth.py, consent.py, audit.py
 │   ├── agents/                   # LangGraph agents
 │   │   ├── base.py               # Agent base class (§5.1)
+│   │   ├── session_store.py      # session state (in-memory; Redis later)
 │   │   ├── orchestrator.py
 │   │   ├── triage.py
 │   │   ├── history.py
@@ -887,7 +890,10 @@ PatientAIProject-NTI-Round-14/
 │   │   ├── communication.py
 │   │   ├── escalation.py
 │   │   └── shared/
+│   │       ├── audit.py          # hash-chained audit log (§9)
 │   │       ├── config.py         # settings from .env
+│   │       ├── parsing.py        # phone / consent / language parsers
+│   │       ├── patients.py       # mock EHR repository + consent records
 │   │       ├── guardrails.py     # red-flag + human-handoff detection (§5.2.3)
 │   │       ├── scoring.py        # deterministic risk score
 │   │       ├── text.py           # Arabic/English normalization
@@ -895,7 +901,7 @@ PatientAIProject-NTI-Round-14/
 │   │       ├── schemas.py        # all Pydantic contracts (§5.2.1)
 │   │       ├── prompts.py
 │   │       └── tools.py
-│   ├── rag/                      # embedder.py, retriever.py, reranker.py, indexer.py
+│   ├── rag/                      # embedder, indexer, retriever, reranker, episodes (patient memory)
 │   ├── channels/                 # twilio_voice.py, twilio_sms.py, asr_tts.py
 │   └── eval/                     # ragas_eval.py, triage_accuracy.py, conversation_traces.py
 ├── data/
