@@ -70,6 +70,19 @@ def evaluate(agent: TriageAgent, cases: list[dict]) -> Report:
     return report
 
 
+def evaluate_from_text(agent: TriageAgent, cases: list[dict], extractor) -> Report:
+    """End-to-end from the patient's words: ``extractor`` (e.g. the keyword fallback)
+    replaces the gold ``extracted`` field. Age comes from the patient record, as in production."""
+    report = Report()
+    for case in cases:
+        extracted = extractor.extract(case["text"])
+        profile = HistoryOutput(found=True, age=case["extracted"].get("age"), **case.get("profile", {}))
+        out = agent.assess(case["text"], extracted, profile, loops=agent.max_clarify_loops, cautious=True)
+        report.results.append(CaseResult(case["id"], case["expected_band"], out.band,
+                                         out.risk_score, out.next_action, out.reasoning_trace))
+    return report
+
+
 def main() -> None:
     from rich.console import Console
     from rich.table import Table

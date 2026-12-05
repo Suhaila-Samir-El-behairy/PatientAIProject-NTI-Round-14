@@ -642,6 +642,389 @@
         "conditions": []
       },
       "note": ""
+    },
+    {
+      "id": "H1",
+      "text": "zoory byewga3ny shwaya men embare7",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "sore_throat",
+            "severity": 3,
+            "duration_hours": 24
+          }
+        ],
+        "age": 29,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H2",
+      "text": "Runny nose and sneezing since this morning, otherwise fine",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "runny_nose",
+            "severity": 2,
+            "duration_hours": 6
+          }
+        ],
+        "age": 33,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H3",
+      "text": "عندي صداع بسيط من الشغل النهارده",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "headache",
+            "severity": 3,
+            "duration_hours": 5
+          }
+        ],
+        "age": 31,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H4",
+      "text": "My elbow aches a little after tennis",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "joint_pain",
+            "severity": 3,
+            "duration_hours": 24
+          }
+        ],
+        "age": 40,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H5",
+      "text": "عندي حكة خفيفة في ايدي من يومين",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "rash",
+            "severity": 2,
+            "duration_hours": 48
+          }
+        ],
+        "age": 26,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H6",
+      "text": "3andy sokhoneya w ka7a men 3 ayam",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "fever",
+            "severity": 5,
+            "duration_hours": 72
+          },
+          {
+            "name": "cough",
+            "severity": 4,
+            "duration_hours": 72
+          }
+        ],
+        "age": 35,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H7",
+      "text": "I've been feeling dizzy on and off for a week",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "dizziness",
+            "severity": 5,
+            "duration_hours": 168
+          }
+        ],
+        "age": 50,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H8",
+      "text": "حرقان في البول وعايز ادخل الحمام كتير من ٣ أيام",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "urinary_pain",
+            "severity": 5,
+            "duration_hours": 72
+          }
+        ],
+        "age": 29,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H9",
+      "text": "My 6 year old has had an earache and a temperature since yesterday",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "ear_pain",
+            "severity": 6,
+            "duration_hours": 24
+          },
+          {
+            "name": "fever",
+            "severity": 5,
+            "duration_hours": 24
+          }
+        ],
+        "age": 6,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H10",
+      "text": "عندي كحة بقالها شهر ومش بتخف",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "cough",
+            "severity": 5,
+            "duration_hours": 720
+          }
+        ],
+        "age": 48,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H11",
+      "text": "I'm 30 weeks pregnant and have strong cramps in my belly",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "abdominal_pain",
+            "severity": 7,
+            "duration_hours": 4
+          }
+        ],
+        "age": 27,
+        "pregnant": true
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H12",
+      "text": "بنتي عندها ٥ شهور وسخنة جدا",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "fever",
+            "severity": 7,
+            "duration_hours": 10
+          }
+        ],
+        "age": 0,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H13",
+      "text": "Severe vomiting since last night, can't keep water down",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "vomiting",
+            "severity": 9,
+            "duration_hours": 14
+          }
+        ],
+        "age": 42,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H14",
+      "text": "جدي عنده ٨٠ سنة وبيدوخ جامد من الصبح",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "dizziness",
+            "severity": 8,
+            "duration_hours": 6
+          }
+        ],
+        "age": 80,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": [
+          "hypertension",
+          "atrial fibrillation"
+        ]
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H15",
+      "text": "Very bad pain in my lower right belly since this afternoon",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "abdominal_pain",
+            "severity": 9,
+            "duration_hours": 5
+          }
+        ],
+        "age": 19,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H16",
+      "text": "my husband is gasping for air and his lips are blue",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 60,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H17",
+      "text": "ebny bala3 7oboob keteer men el dorg",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 3,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H18",
+      "text": "عندي ألم في الصدر ونازل على دراعي الشمال وعرقان",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 58,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H19",
+      "text": "She collapsed and isn't waking up",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 45,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
+    },
+    {
+      "id": "H20",
+      "text": "msh 3ayez a3eesh tany, ana 3ayez amoot",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 22,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "held-out (Phase 5): written before measuring"
     }
   ]
 }
