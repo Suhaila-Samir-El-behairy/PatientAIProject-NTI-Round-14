@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     app_lang_default: str = "ar-EG"
     pilot_hospital_name: str = "Pilot Hospital"
     emergency_sla_seconds: int = 30
+    # Phase 3: scheduling + escalation
+    timezone: str = "Africa/Cairo"
+    doctors_path: str = "data/synthetic/doctors.json"
+    slot_lead_minutes: int = 30          # earliest bookable slot from now
+    reception_callback_minutes: int = 15
+    # Demo only: the mock pager "acknowledges" after N seconds. Unset = wait for /pages/{id}/ack.
+    mock_pager_auto_ack_seconds: float | None = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

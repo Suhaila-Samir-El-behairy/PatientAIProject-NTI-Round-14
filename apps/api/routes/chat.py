@@ -31,6 +31,8 @@ class ChatResponse(BaseModel):
     end_session: bool
     band: Optional[Band] = None
     next_action: Optional[str] = None
+    appointment: Optional[dict] = None    # set once booked
+    escalation: Optional[dict] = None     # page id + status once escalated
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -64,4 +66,11 @@ async def chat(req: ChatRequest,
         end_session=state.end_session,
         band=state.triage.band if state.triage else None,
         next_action=state.triage.next_action if state.triage else None,
+        appointment=(state.scheduling.model_dump(
+            mode="json", include={"appointment_id", "doctor_name", "specialty", "slot_start",
+                                  "slot_end", "location"})
+            if state.scheduling and state.scheduling.status == "booked" else None),
+        escalation=(state.escalation.model_dump(
+            mode="json", include={"page_id", "reason", "status", "clinician_name", "sla_target_seconds"})
+            if state.escalation else None),
     )

@@ -124,6 +124,7 @@ class TriageAgent(Agent):
             return self._build(
                 score=1.0, action="escalate_emergency", red_flags=red_flags, chunks=chunks,
                 trace=f"red flags {red_flags} (phrases: {guard.matched_phrases})",
+                specialty="emergency",
             )
 
         # 2. Match symptoms to protocols and score --------------------------
@@ -142,11 +143,12 @@ class TriageAgent(Agent):
         chunks = [c for _, c in sorted(matched, key=lambda m: -m[1].base_weight)]
         trace = "; ".join(result.factors)
         exhausted = loops >= self.max_clarify_loops
+        specialty = self._specialty(chunks, age, extracted)
 
         # 3. Decide next action ---------------------------------------------
         if guard.wants_human or extracted.wants_human:
             return self._build(score=result.score, action="handoff_human", chunks=chunks,
-                               trace=f"patient asked for a human; {trace}")
+                               trace=f"patient asked for a human; {trace}", specialty=specialty)
 
         if extracted.refuses_info or (not matched and exhausted):
             score = max(result.score, UNCLEAR_DEFAULT_SCORE)
@@ -155,7 +157,8 @@ class TriageAgent(Agent):
             reason = "patient declined details" if extracted.refuses_info \
                 else f"no clear symptoms after {loops} clarifying turns"
             return self._build(score=score, action=action, chunks=[general] if general else [],
-                               trace=f"{reason}; cautious default", review=True)
+                               trace=f"{reason}; cautious default", review=True,
+                               specialty=self._specialty([], age, extracted))
 
         if not matched:
             return self._build(score=0.0, action="need_more_info", chunks=[],
@@ -168,16 +171,26 @@ class TriageAgent(Agent):
         if missing and not exhausted and result.band in ("green", "yellow"):
             # Only delay low-acuity cases to ask more; orange goes straight to booking.
             return self._build(score=result.score, action="need_more_info", chunks=chunks,
-                               questions=missing, trace=f"provisional: {trace}")
+                               questions=missing, trace=f"provisional: {trace}", specialty=specialty)
 
         return self._build(score=result.score, action=BAND_TO_ACTION[result.band],
-                           chunks=chunks, trace=trace)
+                           chunks=chunks, trace=trace, specialty=specialty)
+
+    @staticmethod
+    def _specialty(chunks: list[Chunk], age: int | None, extracted: SymptomSet) -> str:
+        """Which clinic should see the patient: children -> pediatrics, pregnancy + abdomen -> OB/GYN."""
+        names = {s.name for s in extracted.symptoms}
+        if age is not None and age < 16:
+            return "pediatrics"
+        if extracted.pregnant and "abdominal_pain" in names:
+            return "obstetrics_gynecology"
+        return (chunks[0].specialty if chunks and chunks[0].specialty else None) or "general_practice"
 
     # ------------------------------------------------------------------ #
     @staticmethod
     def _build(*, score: float, action: NextAction, chunks: list[Chunk], trace: str,
                red_flags: list[str] | None = None, questions: list[str] | None = None,
-               review: bool = False) -> TriageOutput:
+               review: bool = False, specialty: str | None = None) -> TriageOutput:
         band = "red" if red_flags else score_to_band(score)
         primary = chunks[0] if chunks else None
         texts = {}
@@ -199,4 +212,5 @@ class TriageAgent(Agent):
             asked_questions=questions or [],
             cited_chunks=_unique([c.chunk_id for c in chunks]),
             requires_clinician_review=review, reasoning_trace=trace,
+            suggested_specialty=specialty,
         )

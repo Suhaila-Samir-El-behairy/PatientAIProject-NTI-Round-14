@@ -9,9 +9,12 @@ session ends. Every node writes the name of the next node into
           -> [wants human?] handoff -> escalate -> confirm
           -> intake -> identify -> consent -> history -> triage
                           triage -> self_care | schedule | escalate -> confirm
+                          schedule -(patient picks a slot)-> confirm
+                          schedule -(orange, no slot in time)-> escalate
                           consent -(no)-> refuse
 Red flags are checked on every turn, at any step, even before consent
 (vital-interest exception: emergency instructions, no clinical history read).
+Every outgoing message passes the output guardrail before it is returned.
 """
 from __future__ import annotations
 
@@ -19,18 +22,20 @@ from datetime import datetime, timezone
 
 from langgraph.graph import END, START, StateGraph
 
+from apps.agents.escalation import EscalationAgent
 from apps.agents.history import HistoryAgent
-from apps.agents.shared import prompts
+from apps.agents.scheduling import SchedulingAgent, SlotUnavailableError
+from apps.agents.shared import output_guardrail, prompts
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.guardrails import RedFlagDetector, get_detector
-from apps.agents.shared.parsing import parse_consent, parse_phone
+from apps.agents.shared.parsing import parse_choice, parse_consent, parse_phone
 from apps.agents.shared.patients import PatientRepository
-from apps.agents.shared.schemas import EscalationOutput, Message, SessionState, SymptomSet
+from apps.agents.shared.schemas import Message, SessionState, SymptomSet
 from apps.agents.triage import TriageAgent
 
 MAX_PHONE_TRIES = 3
 MAX_CONSENT_TRIES = 2
-PHASE3_STUB = "pending Phase 3 (scheduling / pager integration)"
+MAX_SLOT_TRIES = 2
 
 ACTION_TO_NODE = {
     "self_care": "self_care",
@@ -53,10 +58,13 @@ class Orchestrator:
     name = "orchestrator"
 
     def __init__(self, repo: PatientRepository, history: HistoryAgent, triage: TriageAgent,
+                 scheduling: SchedulingAgent, escalation: EscalationAgent,
                  detector: RedFlagDetector | None = None, hospital_name: str | None = None):
         self.repo = repo
         self.history = history
         self.triage = triage
+        self.scheduling = scheduling
+        self.escalation = escalation
         self.detector = detector or get_detector()
         self.hospital_name = hospital_name or get_settings().pilot_hospital_name
         self.graph = self._build()
@@ -75,7 +83,19 @@ class Orchestrator:
         state.next_agent = None
         result = SessionState.model_validate(await self.graph.ainvoke(state))
         replies = [m for m in result.messages[n_before:] if m.role == "assistant"]
+        self._apply_output_guardrail(result, replies)
         return result, replies
+
+    def _apply_output_guardrail(self, state: SessionState, replies: list[Message]) -> None:
+        citations = output_guardrail.check_citations(state.triage)
+        for m in replies:
+            verdict = output_guardrail.check_text(m.content)
+            reasons = verdict.reasons + (citations.reasons if m.agent == "triage" else [])
+            if reasons:
+                m.content = output_guardrail.SAFE_FALLBACK[_lang(state)]
+                state.trace.append({"agent": "output_guardrail",
+                                    "ts": datetime.now(timezone.utc).isoformat(),
+                                    "decision": "blocked", "from_agent": m.agent, "reasons": reasons})
 
     # ------------------------------------------------------------------ #
     # Graph
@@ -107,7 +127,7 @@ class Orchestrator:
         if scan.wants_human:
             return "handoff"
         return {"intake": "intake", "identify": "identify", "consent": "consent",
-                "triage": "triage"}.get(state.current_step, "triage")
+                "triage": "triage", "schedule": "schedule"}.get(state.current_step, "triage")
 
     # ------------------------------------------------------------------ #
     # Helpers
@@ -232,6 +252,11 @@ class Orchestrator:
     async def _emergency(self, state: SessionState) -> dict:
         """Red flag at any step: deterministic triage (no LLM, no history read needed)."""
         text = "\n".join(m.content for m in state.messages if m.role == "user")
+        if state.patient.phone and not state.patient.patient_id:
+            # Identity lookup only (allowed before consent) so the clinician knows who to call.
+            found = self.repo.lookup(phone=state.patient.phone)
+            if found:
+                state.patient.patient_id, state.patient.name = found[0]["patient_id"], found[0]["name"]
         state.triage = self.triage.assess(text, SymptomSet(), state.history)
         state.pending_question = None
         state.current_step = "escalate"
@@ -249,28 +274,105 @@ class Orchestrator:
         return self._goto(state, "confirm", "self-care advice given")
 
     async def _schedule(self, state: SessionState) -> dict:
-        # Phase 3 replaces this with the Scheduling Agent (find_slots / book_slot).
-        self._say_text(state, self._triage_text(state), "triage")
-        self._say(state, "schedule_pending")
-        state.trace.append({"agent": "scheduling", "decision": "stub", "note": PHASE3_STUB,
-                            "urgency": state.triage.next_action if state.triage else None})
+        state.current_step = "schedule"
+        if state.pending_question != "slot":
+            self._say_text(state, self._triage_text(state), "triage")
+            return self._propose(state)
+
+        options = state.scheduling.proposed_slots
+        choice = parse_choice(_last_user_text(state), len(options))
+        if choice == "no":
+            return self._callback(state, "patient declined the proposed slots")
+        if choice is None:
+            tries = state.retries.get("slot", 0) + 1
+            state.retries["slot"] = tries
+            if tries >= MAX_SLOT_TRIES:
+                return self._callback(state, "no clear slot choice")
+            self._say(state, "slot_choice_unclear")
+            return self._wait(state, "slot", "slot choice unclear")
+        try:
+            state.scheduling = self.scheduling.book(state, choice)
+        except SlotUnavailableError:
+            if state.retries.get("slot_taken", 0) >= 1:
+                return self._callback(state, "chosen slots kept being taken")
+            state.retries["slot_taken"] = 1
+            self._say(state, "slot_taken")
+            return self._propose(state)
+        self._say_booked(state)
+        state.pending_question = None
         state.current_step = "confirm"
-        return self._goto(state, "confirm", "booking requested")
+        return self._goto(state, "confirm", f"booked {state.scheduling.appointment_id}")
+
+    def _propose(self, state: SessionState) -> dict:
+        out = self.scheduling.propose(state)
+        state.scheduling = out
+        if out.status == "options_proposed":
+            lang = _lang(state)
+            tz = self.scheduling.calendar.tz
+            options = "\n".join(
+                prompts.format_slot_option(i + 1, s, datetime.fromisoformat(s["start"]).astimezone(tz), lang)
+                for i, s in enumerate(out.proposed_slots))
+            self._say(state, "propose_slots", options=options)
+            return self._wait(state, "slot", out.reasoning)
+        state.pending_question = None
+        if out.status == "booked":
+            self._say_booked(state)
+            state.current_step = "confirm"
+            return self._goto(state, "confirm", out.reasoning)
+        if out.status == "needs_escalation":
+            state.end_reason = "no_urgent_slot"
+            state.current_step = "escalate"
+            return self._goto(state, "escalate", out.reasoning)
+        self._say(state, "no_availability", phone=self._phone_suffix(state))
+        state.current_step = "confirm"
+        state.end_reason = "no_availability"
+        return self._goto(state, "confirm", out.reasoning)
+
+    def _callback(self, state: SessionState, reason: str) -> dict:
+        self._say(state, "callback", phone=self._phone_suffix(state))
+        state.pending_question = None
+        state.end_reason = "callback_requested"
+        state.current_step = "confirm"
+        return self._goto(state, "confirm", reason)
+
+    def _say_booked(self, state: SessionState) -> None:
+        s, lang = state.scheduling, _lang(state)
+        slot = next((o for o in s.proposed_slots if o["doctor_id"] == s.doctor_id), {})
+        doctor = slot.get("doctor_name_ar", s.doctor_name) if lang == "ar" else s.doctor_name
+        self._say(state, "booked", doctor=doctor,
+                  specialty=prompts.SPECIALTY_NAMES.get(s.specialty, {}).get(lang, s.specialty),
+                  when=prompts.format_when(s.slot_start.astimezone(self.scheduling.calendar.tz), lang),
+                  location=s.location, appointment_id=s.appointment_id)
+
+    def _phone_suffix(self, state: SessionState) -> str:
+        phone = state.patient.phone
+        if not phone:
+            return ""
+        return f" on {phone}" if _lang(state) == "en" else f" على {phone}"
 
     async def _escalate(self, state: SessionState) -> dict:
-        # Phase 3 replaces this with the Escalation Agent (page_clinician + SLA timer).
         triage = state.triage
         if triage and triage.next_action == "escalate_emergency":
-            self._say_text(state, self._triage_text(state), "escalation")
-            state.end_reason = "emergency"
+            reason = "emergency"
+        elif state.end_reason == "no_urgent_slot":
+            reason = "no_urgent_slot"
         else:
-            text = prompts.ACTION_TEMPLATES["handoff_human"][_lang(state)]
-            self._say_text(state, text, "escalation")
-            state.end_reason = state.end_reason or "handoff_human"
-        state.escalation = EscalationOutput(paged=False, error=PHASE3_STUB,
-                                            sla_target_seconds=get_settings().emergency_sla_seconds)
+            reason = "handoff_human"
+        state = await self.escalation.run(state, reason)
+
+        if reason == "emergency":
+            self._say_text(state, self._triage_text(state), "escalation")
+        elif reason == "no_urgent_slot":
+            self._say(state, "no_urgent_slot")
+        elif state.patient.phone:
+            self._say(state, "handoff_callback", phone=self._phone_suffix(state),
+                      minutes=get_settings().reception_callback_minutes)
+        else:
+            self._say(state, "handoff_no_phone")
+        state.end_reason = reason
+        state.pending_question = None
         state.current_step = "confirm"
-        return self._goto(state, "confirm", state.end_reason)
+        return self._goto(state, "confirm", f"{reason}: page {state.escalation.page_id}")
 
     async def _refuse(self, state: SessionState) -> dict:
         self._say(state, "refuse")

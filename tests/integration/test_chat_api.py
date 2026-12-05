@@ -29,7 +29,11 @@ def test_chat_full_conversation(client_factory):
     assert "Welcome back, Mona." in r["replies"]
 
     r = client.post("/chat", json={"session_id": sid, "text": "yes"}).json()
-    assert r["end_session"] and r["band"] == "yellow" and r["next_action"] == "schedule_routine"
+    assert r["band"] == "yellow" and r["next_action"] == "schedule_routine"
+    assert r["awaiting"] == "slot" and "1. " in r["replies"][-1]
+
+    r = client.post("/chat", json={"session_id": sid, "text": "1"}).json()
+    assert r["end_session"] and r["appointment"]["appointment_id"]
 
 
 def test_chat_with_known_phone_and_language(client_factory):

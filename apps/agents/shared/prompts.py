@@ -124,9 +124,41 @@ ORCHESTRATOR_MESSAGES: dict[str, dict[str, str]] = {
         "ar": ("مفيش مشكلة. من غير موافقتك مقدرش أقيّم الأعراض، بس الاستقبال يقدر يساعدك في التليفون. "
                "لو دي حالة طوارئ اتصل بـ ١٢٣. وتقدر تكلمنا تاني في أي وقت لو غيرت رأيك."),
     },
-    "schedule_pending": {
-        "en": "Our booking team will contact you to confirm the appointment time.",
-        "ar": "فريق الحجز هيكلمك عشان يأكد معاك ميعاد الكشف.",
+    "propose_slots": {
+        "en": "Here are the earliest available appointments:\n{options}\nReply with the number you want, or \"no\" if none suit you.",
+        "ar": "دي أقرب المواعيد المتاحة:\n{options}\nابعت رقم الميعاد اللي يناسبك، أو \"لأ\" لو مفيش حاجة مناسبة.",
+    },
+    "slot_choice_unclear": {
+        "en": "Please reply with the number of the appointment (1, 2 or 3), or \"no\".",
+        "ar": "ابعت رقم الميعاد (١ أو ٢ أو ٣)، أو \"لأ\".",
+    },
+    "slot_taken": {
+        "en": "Sorry, that time was just taken.",
+        "ar": "معلش، الميعاد ده لسه اتحجز حالا.",
+    },
+    "booked": {
+        "en": "Booked: {doctor} ({specialty}), {when}, {location}. Your booking number is {appointment_id}. Please arrive 15 minutes early.",
+        "ar": "تم الحجز: {doctor} ({specialty})، {when}، {location}. رقم الحجز {appointment_id}. ياريت تيجي قبل الميعاد بربع ساعة.",
+    },
+    "callback": {
+        "en": "No problem. Our reception team will call you{phone} to arrange a suitable time.",
+        "ar": "مفيش مشكلة. الاستقبال هيكلمك{phone} عشان يحددوا معاك ميعاد مناسب.",
+    },
+    "no_availability": {
+        "en": "There are no free appointments in the next few days, so our reception team will call you{phone} to arrange one. If you feel worse, call 123.",
+        "ar": "مفيش مواعيد فاضية في الأيام الجاية، فالاستقبال هيكلمك{phone} عشان يحددوا ميعاد. لو حسيت إنك أسوأ اتصل بـ ١٢٣.",
+    },
+    "no_urgent_slot": {
+        "en": "There is no urgent appointment available in time, so I've asked the on-call doctor to call you back shortly. If you feel worse, call 123 or go to the nearest emergency department.",
+        "ar": "مفيش ميعاد مستعجل متاح في الوقت المناسب، فطلبت من الدكتور المناوب يكلمك قريب. لو حسيت إنك أسوأ اتصل بـ ١٢٣ أو روح أقرب طوارئ.",
+    },
+    "handoff_callback": {
+        "en": "I've asked a member of our team to call you back{phone} within about {minutes} minutes.",
+        "ar": "طلبت من حد من فريقنا يكلمك{phone} خلال حوالي {minutes} دقيقة.",
+    },
+    "handoff_no_phone": {
+        "en": "Please call our reception and a member of our team will help you.",
+        "ar": "ياريت تتصل بالاستقبال وحد من فريقنا هيساعدك.",
     },
     "closing": {
         "en": "Thank you for contacting {hospital}. Take care.",
@@ -137,3 +169,31 @@ ORCHESTRATOR_MESSAGES: dict[str, dict[str, str]] = {
         "ar": "المحادثة دي خلصت. ابدأ محادثة جديدة لو محتاج أي حاجة تانية.",
     },
 }
+
+
+SPECIALTY_NAMES = {
+    "general_practice": {"en": "General practice", "ar": "ممارس عام"},
+    "internal_medicine": {"en": "Internal medicine", "ar": "باطنة"},
+    "pediatrics": {"en": "Pediatrics", "ar": "أطفال"},
+    "obstetrics_gynecology": {"en": "Obstetrics & gynaecology", "ar": "نسا وتوليد"},
+    "ent": {"en": "ENT", "ar": "أنف وأذن وحنجرة"},
+    "orthopedics": {"en": "Orthopedics", "ar": "عظام"},
+    "dermatology": {"en": "Dermatology", "ar": "جلدية"},
+    "urology": {"en": "Urology", "ar": "مسالك بولية"},
+    "cardiology": {"en": "Cardiology", "ar": "قلب"},
+}
+_AR_DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def format_when(start, lang: str) -> str:
+    """'Sun 14 Jun, 10:20 AM' / 'الأحد 14/6 الساعة 10:20 ص' (start is a tz-aware local datetime)."""
+    if lang == "en":
+        return start.strftime("%a %d %b, %I:%M %p").replace(" 0", " ")
+    hour = start.hour % 12 or 12
+    return f"{_AR_DAYS[start.weekday()]} {start.day}/{start.month} الساعة {hour}:{start.minute:02d} {'ص' if start.hour < 12 else 'م'}"
+
+
+def format_slot_option(i: int, slot: dict, start, lang: str) -> str:
+    spec = SPECIALTY_NAMES.get(slot["specialty"], {}).get(lang, slot["specialty"])
+    doctor = slot.get("doctor_name_ar", slot["doctor_name"]) if lang == "ar" else slot["doctor_name"]
+    return f"{i}. {format_when(start, lang)} - {doctor} ({spec})"

@@ -11,7 +11,7 @@ from chromadb.api.models.Collection import Collection
 from apps.agents.shared.config import get_settings
 from apps.rag.embedder import Embedder
 
-_METADATA_FIELDS = ("kind", "symptom", "base_weight", "advice_en", "advice_ar", "source")
+_METADATA_FIELDS = ("kind", "symptom", "base_weight", "specialty", "advice_en", "advice_ar", "source")
 
 
 def load_protocols(path: str | Path | None = None) -> dict:

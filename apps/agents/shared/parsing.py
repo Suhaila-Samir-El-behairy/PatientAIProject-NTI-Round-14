@@ -43,3 +43,27 @@ def detect_language(text: str) -> Literal["ar-EG", "en"]:
         return "ar-EG"
     arabic = sum(1 for c in letters if _ARABIC_LETTER.match(c))
     return "ar-EG" if arabic / len(letters) >= 0.3 else "en"
+
+
+_ORDINALS = [
+    ["الاول", "الاولي", "اول واحد", "first", "1st", "one", "واحد"],
+    ["التاني", "التانيه", "تاني واحد", "second", "2nd", "two", "اتنين"],
+    ["التالت", "التالته", "تالت واحد", "third", "3rd", "three", "تلاته"],
+]
+
+
+def parse_choice(text: str, n_options: int) -> int | Literal["no"] | None:
+    """Which proposed option (0-based) the patient picked; "no" to decline; None if unclear."""
+    if parse_consent(text) == "no":
+        return "no"
+    norm = normalize_text(text.translate(_ARABIC_DIGITS))
+    digits = [int(d) for d in re.findall(r"(?<!\d)([1-9])(?!\d)", norm)]
+    picks = {d - 1 for d in digits if 1 <= d <= n_options}
+    for i, words in enumerate(_ORDINALS[:n_options]):
+        if any(_has_phrase(norm, w) for w in words):
+            picks.add(i)
+    if len(picks) == 1:
+        return picks.pop()
+    if not picks and n_options == 1 and parse_consent(text) == "yes":
+        return 0
+    return None

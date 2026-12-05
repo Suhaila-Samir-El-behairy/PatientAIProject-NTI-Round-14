@@ -100,6 +100,7 @@ class Chunk(BaseModel):
     kind: Literal["symptom", "red_flag", "general"] = "symptom"
     symptom: Optional[str] = None
     base_weight: float = 0.0
+    specialty: Optional[str] = None
     advice_en: str = ""
     advice_ar: str = ""
     source: str = ""
@@ -139,6 +140,7 @@ class TriageOutput(BaseModel):
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     requires_clinician_review: bool = False
     reasoning_trace: str = ""
+    suggested_specialty: Optional[str] = None   # used by Scheduling (from the primary protocol)
 
     @model_validator(mode="after")
     def _enforce_safety_rules(self) -> "TriageOutput":
@@ -189,6 +191,10 @@ class CommunicationOutput(BaseModel):
 
 class EscalationOutput(BaseModel):
     paged: bool
+    page_id: Optional[str] = None
+    reason: Optional[Literal["emergency", "no_urgent_slot", "handoff_human"]] = None
+    status: Literal["open", "acknowledged", "unacknowledged", "queued", "failed"] = "open"
+    attempts: list[dict] = []          # [{contact_id, name, method, sent_at}]
     clinician_id: Optional[str] = None
     clinician_name: Optional[str] = None
     specialty: Optional[str] = None
@@ -226,7 +232,7 @@ class SessionState(BaseModel):
     current_step: Step = "intake"
     next_agent: Optional[str] = None
     end_session: bool = False
-    pending_question: Optional[Literal["phone", "consent", "triage"]] = None  # awaiting the user
+    pending_question: Optional[Literal["phone", "consent", "triage", "slot"]] = None  # awaiting the user
     retries: dict[str, int] = {}         # re-asks per question, e.g. {"consent": 1}
     end_reason: Optional[str] = None
 

@@ -1,0 +1,40 @@
+{
+  "_note": "SYNTHETIC DATA ONLY. Fake staff, weekly clinic hours (Egypt: Sunday-Thursday + some Saturdays, closed Friday), and the on-call escalation chains used by the mock pager.",
+  "timezone": "Africa/Cairo",
+  "slot_minutes": 20,
+  "doctors": [
+    {"doctor_id": "D001", "name": "Dr. Hany Fawzy", "name_ar": "د. هاني فوزي", "specialty": "general_practice", "location": "Clinic 1, Ground floor",
+     "schedule": {"sun": [["09:00", "15:00"]], "mon": [["09:00", "15:00"]], "tue": [["09:00", "15:00"]], "wed": [["09:00", "15:00"]], "thu": [["09:00", "15:00"]]}},
+    {"doctor_id": "D002", "name": "Dr. Rania Selim", "name_ar": "د. رانيا سليم", "specialty": "general_practice", "location": "Clinic 2, Ground floor",
+     "schedule": {"sun": [["12:00", "20:00"]], "mon": [["12:00", "20:00"]], "tue": [["12:00", "20:00"]], "wed": [["12:00", "20:00"]], "thu": [["12:00", "20:00"]], "sat": [["10:00", "14:00"]]}},
+    {"doctor_id": "D003", "name": "Dr. Walid Samy", "name_ar": "د. وليد سامي", "specialty": "internal_medicine", "location": "Clinic 5, First floor",
+     "schedule": {"sun": [["09:00", "14:00"]], "mon": [["09:00", "14:00"]], "tue": [["09:00", "14:00"]], "wed": [["09:00", "14:00"]], "thu": [["09:00", "14:00"]]}},
+    {"doctor_id": "D004", "name": "Dr. Noha Adel", "name_ar": "د. نهى عادل", "specialty": "pediatrics", "location": "Pediatrics wing",
+     "schedule": {"sun": [["09:00", "15:00"]], "mon": [["09:00", "15:00"]], "tue": [["09:00", "15:00"]], "wed": [["09:00", "15:00"]], "thu": [["09:00", "15:00"]], "sat": [["10:00", "14:00"]]}},
+    {"doctor_id": "D005", "name": "Dr. Mai Gamal", "name_ar": "د. مي جمال", "specialty": "obstetrics_gynecology", "location": "Women's health, Second floor",
+     "schedule": {"sun": [["10:00", "16:00"]], "tue": [["10:00", "16:00"]], "thu": [["10:00", "16:00"]]}},
+    {"doctor_id": "D006", "name": "Dr. Sameh Lotfy", "name_ar": "د. سامح لطفي", "specialty": "ent", "location": "Clinic 8, First floor",
+     "schedule": {"mon": [["10:00", "14:00"]], "wed": [["10:00", "14:00"]]}},
+    {"doctor_id": "D007", "name": "Dr. Tamer Raafat", "name_ar": "د. تامر رأفت", "specialty": "orthopedics", "location": "Clinic 10, First floor",
+     "schedule": {"sun": [["11:00", "15:00"]], "tue": [["11:00", "15:00"]]}},
+    {"doctor_id": "D008", "name": "Dr. Dalia Mourad", "name_ar": "د. داليا مراد", "specialty": "dermatology", "location": "Clinic 12, Second floor",
+     "schedule": {"mon": [["12:00", "16:00"]], "thu": [["12:00", "16:00"]]}},
+    {"doctor_id": "D009", "name": "Dr. Ashraf Nabil", "name_ar": "د. أشرف نبيل", "specialty": "urology", "location": "Clinic 14, Second floor",
+     "schedule": {"wed": [["10:00", "14:00"]]}},
+    {"doctor_id": "D010", "name": "Dr. Mohsen Khalil", "name_ar": "د. محسن خليل", "specialty": "cardiology", "location": "Cardiology unit",
+     "schedule": {"sun": [["09:00", "13:00"]], "wed": [["09:00", "13:00"]]}}
+  ],
+  "contacts": {
+    "D011": {"name": "Dr. Amira Zaki", "role": "On-call emergency physician"},
+    "D012": {"name": "Dr. Karim Ezz", "role": "Backup emergency physician"},
+    "D003": {"name": "Dr. Walid Samy", "role": "On-call internal medicine"},
+    "D002": {"name": "Dr. Rania Selim", "role": "Backup general practice"},
+    "N001": {"name": "Nurse Samia Fouad", "role": "Charge nurse"},
+    "R001": {"name": "Reception desk", "role": "Reception / call-back queue"}
+  },
+  "escalation_chains": {
+    "emergency": ["D011", "D012", "N001"],
+    "no_urgent_slot": ["D003", "D002", "N001"],
+    "handoff_human": ["R001"]
+  }
+}

@@ -77,11 +77,13 @@ async def test_consent_on_record_skips_question(make_orchestrator):
 
 async def test_consent_yes_full_journey(make_orchestrator, repo):
     state, replies = await converse(make_orchestrator(FEVER_COUGH), new_state(),
-                                    "عندي سخونية وكحة من يومين", "01100000002", "ايوه")
+                                    "عندي سخونية وكحة من يومين", "01100000002", "ايوه", "١")
     assert decisions(state) == [
         "route_to_identify", "await_phone", "route_to_consent", "await_consent",
-        "route_to_history", "route_to_triage", "route_to_schedule", "route_to_confirm", "end_session",
+        "route_to_history", "route_to_triage", "route_to_schedule", "await_slot",
+        "route_to_confirm", "end_session",
     ]
+    assert state.scheduling.status == "booked" and "تم الحجز" in replies[-2]
     assert state.end_session and state.current_step == "end"
     assert state.triage.band == "yellow"
     assert repo.has_consent("P0002")
@@ -114,7 +116,7 @@ async def test_triage_need_more_info_waits_then_routes(make_orchestrator):
     state, replies = await converse(orch, new_state(phone="01000000001", lang="en"), "I have a cough")
     assert state.pending_question == "triage" and not state.end_session
     assert "From 0 to 10" in replies[-1]
-    state, replies = await converse(orch, state, "about 6, since two days, also fever")
+    state, replies = await converse(orch, state, "about 6, since two days, also fever", "2")
     # Same symptoms are yellow for a healthy adult (test_consent_yes_full_journey); P0001 is
     # 65+ with hypertension + diabetes, so the History profile lifts it to orange.
     assert state.triage.band == "orange" and state.triage.next_action == "schedule_urgent"
@@ -172,7 +174,8 @@ async def test_red_flag_while_waiting_for_consent(make_orchestrator):
 async def test_handoff_request_at_identify(make_orchestrator):
     state, replies = await converse(make_orchestrator(), new_state(), "سلام", "عايز اكلم حد")
     assert state.end_reason == "handoff_human" and state.end_session
-    assert any("هوصلك" in r for r in replies)
+    assert any("تتصل بالاستقبال" in r for r in replies)     # no phone yet -> call reception
+    assert state.escalation.status == "queued"
 
 
 # --------------------------------------------------------------------------- #
@@ -200,3 +203,11 @@ async def test_failure_leaves_state_unchanged(make_orchestrator):
 async def test_no_orphan_sessions(make_orchestrator, turns):
     state, _ = await converse(make_orchestrator(NO_DETAILS), new_state(), *turns)
     assert no_orphan(state)
+
+
+async def test_emergency_with_known_phone_names_patient_without_clinical_read(make_orchestrator, repo, pager):
+    state, _ = await converse(make_orchestrator(), new_state(phone="01100000002"), "بتتشنج")
+    assert state.patient.name == "Mona Ali" and not state.patient.consent_granted
+    summary = pager.get(state.escalation.page_id).summary
+    assert summary.startswith("S: Mona Ali") and "history not available" in summary
+    assert not any(e.action == "read_clinical" for e in repo.audit.entries)

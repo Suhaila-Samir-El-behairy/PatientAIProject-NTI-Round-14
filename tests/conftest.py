@@ -1,9 +1,16 @@
 import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
+from apps.agents.escalation import EscalationAgent
 from apps.agents.history import HistoryAgent
 from apps.agents.orchestrator import Orchestrator
+from apps.agents.scheduling import SchedulingAgent
+from apps.agents.session_store import InMemorySessionStore
+from apps.agents.shared.calendar import MockCalendar
+from apps.agents.shared.pager import MockPager
 from apps.agents.shared.guardrails import get_detector
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.shared.schemas import SymptomSet
@@ -76,10 +83,48 @@ def episode_index(embedder):
     return idx
 
 
+CAIRO = ZoneInfo("Africa/Cairo")
+
+
+class FakeClock:
+    """Settable clock. Default: Sunday 14 June 2026, 10:05 Cairo time (clinics open)."""
+
+    def __init__(self, now: datetime | None = None):
+        self.now = now or datetime(2026, 6, 14, 10, 5, tzinfo=CAIRO)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
 @pytest.fixture
-def make_orchestrator(repo, retriever, detector, episode_index):
-    def _make(*extracted: SymptomSet) -> Orchestrator:
+def clock():
+    return FakeClock()
+
+
+@pytest.fixture
+def calendar(clock):
+    return MockCalendar.from_file(clock=clock)
+
+
+@pytest.fixture
+def store():
+    return InMemorySessionStore()
+
+
+@pytest.fixture
+def pager(repo, clock):
+    import json
+    from pathlib import Path
+    roster = json.loads(Path("data/synthetic/doctors.json").read_text(encoding="utf-8"))
+    return MockPager(roster["contacts"], roster["escalation_chains"], repo.audit, clock)
+
+
+@pytest.fixture
+def make_orchestrator(repo, retriever, detector, episode_index, calendar, pager, store):
+    def _make(*extracted: SymptomSet, sla_seconds: float = 0.05) -> Orchestrator:
         triage = TriageAgent(retriever, ScriptedExtractor(*extracted), detector, max_clarify_loops=3)
-        return Orchestrator(repo, HistoryAgent(repo, episode_index), triage, detector,
+        escalation = EscalationAgent(pager, sla_seconds, on_update=store.update_escalation)
+        return Orchestrator(repo, HistoryAgent(repo, episode_index), triage,
+                            SchedulingAgent(calendar), escalation, detector,
                             hospital_name="Test Hospital")
     return _make

@@ -17,6 +17,7 @@ def _to_chunk(chunk_id: str, document: str, meta: dict, score: float | None = No
         kind=meta.get("kind", "symptom"),
         symptom=meta.get("symptom"),
         base_weight=float(meta.get("base_weight", 0.0)),
+        specialty=meta.get("specialty"),
         advice_en=meta.get("advice_en", ""),
         advice_ar=meta.get("advice_ar", ""),
         source=meta.get("source", ""),

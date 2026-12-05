@@ -1,0 +1,151 @@
+"""Mock calendar (docs section 8.1: "JSON file of doctor slots").
+
+Slots are generated on the fly from each doctor's weekly clinic hours, in the
+hospital's local time zone. Bookings live in memory. The method names match
+the Scheduling Agent tools (find_slots / book_slot / cancel_slot), so a real
+HIS / Google Calendar adapter can replace this later.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from threading import Lock
+from zoneinfo import ZoneInfo
+
+from apps.agents.shared.config import get_settings
+
+Clock = Callable[[], datetime]
+WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+class SlotUnavailableError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Slot:
+    slot_id: str
+    doctor_id: str
+    doctor_name: str
+    doctor_name_ar: str
+    specialty: str
+    location: str
+    start: datetime
+    end: datetime
+
+    def as_dict(self) -> dict:
+        return {"slot_id": self.slot_id, "doctor_id": self.doctor_id, "doctor_name": self.doctor_name,
+                "doctor_name_ar": self.doctor_name_ar, "specialty": self.specialty, "location": self.location,
+                "start": self.start.isoformat(), "end": self.end.isoformat()}
+
+
+@dataclass
+class Appointment:
+    appointment_id: str
+    patient_id: str
+    slot: Slot
+    status: str = "booked"     # booked | cancelled
+
+
+def system_clock(tz: str | None = None) -> Clock:
+    zone = ZoneInfo(tz or get_settings().timezone)
+    return lambda: datetime.now(zone)
+
+
+class MockCalendar:
+    def __init__(self, config: dict, clock: Clock | None = None):
+        self.tz = ZoneInfo(config.get("timezone", get_settings().timezone))
+        self.slot_minutes = int(config.get("slot_minutes", 20))
+        self.doctors = {d["doctor_id"]: d for d in config["doctors"]}
+        self.clock = clock or system_clock(str(self.tz))
+        self._appointments: dict[str, Appointment] = {}
+        self._booked_slots: set[str] = set()
+        self._lock = Lock()
+
+    @classmethod
+    def from_file(cls, path: str | Path | None = None, clock: Clock | None = None) -> "MockCalendar":
+        path = Path(path or get_settings().doctors_path)
+        return cls(json.loads(path.read_text(encoding="utf-8")), clock)
+
+    # ------------------------------------------------------------------ #
+    def _slots_for_day(self, doc: dict, day: date) -> list[Slot]:
+        slots = []
+        for start_s, end_s in doc["schedule"].get(WEEKDAYS[day.weekday()], []):
+            cur = datetime.combine(day, time.fromisoformat(start_s), self.tz)
+            end = datetime.combine(day, time.fromisoformat(end_s), self.tz)
+            while cur + timedelta(minutes=self.slot_minutes) <= end:
+                slot_end = cur + timedelta(minutes=self.slot_minutes)
+                slots.append(Slot(
+                    slot_id=f"{doc['doctor_id']}-{cur:%Y%m%d%H%M}", doctor_id=doc["doctor_id"],
+                    doctor_name=doc["name"], doctor_name_ar=doc.get("name_ar", doc["name"]),
+                    specialty=doc["specialty"], location=doc["location"], start=cur, end=slot_end,
+                ))
+                cur = slot_end
+        return slots
+
+    def find_slots(self, specialty: str, window_start: datetime, window_end: datetime,
+                   limit: int = 3) -> list[Slot]:
+        """Free slots for ``specialty`` starting inside the window, earliest first."""
+        found: list[Slot] = []
+        day = window_start.astimezone(self.tz).date()
+        last_day = window_end.astimezone(self.tz).date()
+        while day <= last_day:
+            for doc in self.doctors.values():
+                if doc["specialty"] != specialty:
+                    continue
+                found.extend(s for s in self._slots_for_day(doc, day)
+                             if window_start <= s.start <= window_end
+                             and s.slot_id not in self._booked_slots)
+            day += timedelta(days=1)
+        found.sort(key=lambda s: (s.start, s.doctor_id))
+        # Spread options across doctors / times instead of 3 back-to-back slots of one doctor.
+        picked, seen_times = [], set()
+        for s in found:
+            if s.start not in seen_times:
+                picked.append(s)
+                seen_times.add(s.start)
+            if len(picked) == limit:
+                break
+        return picked
+
+    def get_slot(self, slot_id: str) -> Slot | None:
+        doctor_id, stamp = slot_id.rsplit("-", 1)
+        doc = self.doctors.get(doctor_id)
+        if not doc:
+            return None
+        start = datetime.strptime(stamp, "%Y%m%d%H%M").replace(tzinfo=self.tz)
+        return next((s for s in self._slots_for_day(doc, start.date()) if s.slot_id == slot_id), None)
+
+    def book_slot(self, patient_id: str, slot_id: str) -> Appointment:
+        """Idempotent on (patient_id, slot_id)."""
+        with self._lock:
+            for appt in self._appointments.values():
+                if appt.slot.slot_id == slot_id and appt.status == "booked":
+                    if appt.patient_id == patient_id:
+                        return appt
+                    raise SlotUnavailableError(slot_id)
+            slot = self.get_slot(slot_id)
+            if slot is None or slot.start < self.clock():
+                raise SlotUnavailableError(slot_id)
+            appt = Appointment(f"A{len(self._appointments) + 1:05d}", patient_id, slot)
+            self._appointments[appt.appointment_id] = appt
+            self._booked_slots.add(slot_id)
+            return appt
+
+    def cancel_slot(self, appointment_id: str) -> bool:
+        with self._lock:
+            appt = self._appointments.get(appointment_id)
+            if not appt or appt.status != "booked":
+                return False
+            appt.status = "cancelled"
+            self._booked_slots.discard(appt.slot.slot_id)
+            return True
+
+    def active_appointment(self, patient_id: str, specialty: str) -> Appointment | None:
+        now = self.clock()
+        return next((a for a in self._appointments.values()
+                     if a.patient_id == patient_id and a.status == "booked"
+                     and a.slot.specialty == specialty and a.slot.start >= now), None)

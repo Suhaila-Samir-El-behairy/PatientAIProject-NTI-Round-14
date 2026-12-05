@@ -1,6 +1,6 @@
 {
   "_note": "ILLUSTRATIVE TRIAGE KNOWLEDGE BASE FOR THE DIPLOMA PILOT, loosely modelled on general NICE/WHO triage principles. Weights and wording are NOT clinically validated and must be reviewed by a clinician before any real use. base_weight is the symptom's contribution to the risk score at maximum severity (see apps/agents/shared/scoring.py).",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "chunks": [
     {
       "chunk_id": "KB-001",
@@ -19,7 +19,8 @@
         "سخن"
       ],
       "advice_en": "Rest, drink plenty of fluids, and use paracetamol as directed on the pack. Seek care sooner if the fever rises, lasts more than 3 days, or new symptoms appear.",
-      "advice_ar": "ارتاح واشرب سوايل كتير، وممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة. لو الحرارة زادت أو كملت أكتر من ٣ أيام أو ظهرت أعراض جديدة لازم تكشف بدري."
+      "advice_ar": "ارتاح واشرب سوايل كتير، وممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة. لو الحرارة زادت أو كملت أكتر من ٣ أيام أو ظهرت أعراض جديدة لازم تكشف بدري.",
+      "specialty": "general_practice"
     },
     {
       "chunk_id": "KB-002",
@@ -37,7 +38,8 @@
         "بلغم"
       ],
       "advice_en": "Drink warm fluids, rest, and honey may soothe the throat (not for babies under 1). Book a visit if the cough lasts more than 3 weeks.",
-      "advice_ar": "اشرب مشروبات دافية وارتاح، والعسل ممكن يريح الزور (مش للأطفال أقل من سنة). احجز كشف لو الكحة كملت أكتر من ٣ أسابيع."
+      "advice_ar": "اشرب مشروبات دافية وارتاح، والعسل ممكن يريح الزور (مش للأطفال أقل من سنة). احجز كشف لو الكحة كملت أكتر من ٣ أسابيع.",
+      "specialty": "general_practice"
     },
     {
       "chunk_id": "KB-003",
@@ -55,7 +57,8 @@
         "بلع"
       ],
       "advice_en": "Warm drinks, salt-water gargles and paracetamol can help. Book a visit if it lasts more than a week.",
-      "advice_ar": "المشروبات الدافية والغرغرة بمية وملح والباراسيتامول ممكن يساعدوا. احجز كشف لو كمل أكتر من أسبوع."
+      "advice_ar": "المشروبات الدافية والغرغرة بمية وملح والباراسيتامول ممكن يساعدوا. احجز كشف لو كمل أكتر من أسبوع.",
+      "specialty": "ent"
     },
     {
       "chunk_id": "KB-004",
@@ -75,7 +78,8 @@
         "مناخيري"
       ],
       "advice_en": "Rest, fluids, and saline nose drops can help.",
-      "advice_ar": "الراحة والسوايل ونقط المية والملح للأنف ممكن يساعدوا."
+      "advice_ar": "الراحة والسوايل ونقط المية والملح للأنف ممكن يساعدوا.",
+      "specialty": "general_practice"
     },
     {
       "chunk_id": "KB-005",
@@ -94,7 +98,8 @@
         "راسي"
       ],
       "advice_en": "Rest in a quiet room, drink water, and use simple pain relief as directed. Book a visit if headaches keep coming back.",
-      "advice_ar": "ارتاح في مكان هادي واشرب مية وخد مسكن بسيط حسب الجرعة. احجز كشف لو الصداع بيتكرر."
+      "advice_ar": "ارتاح في مكان هادي واشرب مية وخد مسكن بسيط حسب الجرعة. احجز كشف لو الصداع بيتكرر.",
+      "specialty": "general_practice"
     },
     {
       "chunk_id": "KB-006",
@@ -114,7 +119,8 @@
         "معدتي"
       ],
       "advice_en": "Avoid heavy meals and sip water. Seek care sooner if the pain becomes severe, constant, or you develop fever or vomiting.",
-      "advice_ar": "ابعد عن الأكل التقيل واشرب مية على مراحل. لو الوجع بقى شديد أو مستمر أو جالك سخونية أو ترجيع لازم تكشف بدري."
+      "advice_ar": "ابعد عن الأكل التقيل واشرب مية على مراحل. لو الوجع بقى شديد أو مستمر أو جالك سخونية أو ترجيع لازم تكشف بدري.",
+      "specialty": "internal_medicine"
     },
     {
       "chunk_id": "KB-007",
@@ -134,7 +140,8 @@
         "غثيان"
       ],
       "advice_en": "Take small, frequent sips of water or oral rehydration solution.",
-      "advice_ar": "اشرب رشفات صغيرة كتير من المية أو محلول معالجة الجفاف."
+      "advice_ar": "اشرب رشفات صغيرة كتير من المية أو محلول معالجة الجفاف.",
+      "specialty": "internal_medicine"
     },
     {
       "chunk_id": "KB-008",
@@ -152,7 +159,8 @@
         "بطني سايبه"
       ],
       "advice_en": "Drink oral rehydration solution and keep eating light food.",
-      "advice_ar": "اشرب محلول معالجة الجفاف وكمّل أكل خفيف."
+      "advice_ar": "اشرب محلول معالجة الجفاف وكمّل أكل خفيف.",
+      "specialty": "internal_medicine"
     },
     {
       "chunk_id": "KB-009",
@@ -172,7 +180,8 @@
         "حكه"
       ],
       "advice_en": "Keep the skin cool and avoid scratching. Book a visit if it spreads or does not settle.",
-      "advice_ar": "خلي الجلد بارد وابعد عن الهرش. احجز كشف لو انتشر أو مخفش."
+      "advice_ar": "خلي الجلد بارد وابعد عن الهرش. احجز كشف لو انتشر أو مخفش.",
+      "specialty": "dermatology"
     },
     {
       "chunk_id": "KB-010",
@@ -190,7 +199,8 @@
         "وسطي"
       ],
       "advice_en": "Stay gently active and use simple pain relief as directed.",
-      "advice_ar": "اتحرك بهدوء وخد مسكن بسيط حسب الجرعة."
+      "advice_ar": "اتحرك بهدوء وخد مسكن بسيط حسب الجرعة.",
+      "specialty": "orthopedics"
     },
     {
       "chunk_id": "KB-011",
@@ -210,7 +220,8 @@
         "الدنيا بتلف"
       ],
       "advice_en": "Sit or lie down until it passes, and drink water. Do not drive while dizzy.",
-      "advice_ar": "اقعد أو نام لحد ما تروح، واشرب مية. متسوقش وانت دايخ."
+      "advice_ar": "اقعد أو نام لحد ما تروح، واشرب مية. متسوقش وانت دايخ.",
+      "specialty": "internal_medicine"
     },
     {
       "chunk_id": "KB-012",
@@ -230,7 +241,8 @@
         "تزييق"
       ],
       "advice_en": "Rest, sit upright, and use your usual inhaler if you have one. Seek urgent care if it gets worse.",
-      "advice_ar": "ارتاح واقعد معتدل واستخدم البخاخة بتاعتك لو عندك. لو زاد لازم تكشف فورا."
+      "advice_ar": "ارتاح واقعد معتدل واستخدم البخاخة بتاعتك لو عندك. لو زاد لازم تكشف فورا.",
+      "specialty": "internal_medicine"
     },
     {
       "chunk_id": "KB-013",
@@ -248,7 +260,8 @@
         "بول"
       ],
       "advice_en": "Drink plenty of water. Book a visit for assessment.",
-      "advice_ar": "اشرب مية كتير. احجز كشف عشان الدكتور يقيّم."
+      "advice_ar": "اشرب مية كتير. احجز كشف عشان الدكتور يقيّم.",
+      "specialty": "urology"
     },
     {
       "chunk_id": "KB-014",
@@ -265,7 +278,8 @@
         "الودن"
       ],
       "advice_en": "Simple pain relief as directed can help. Do not put anything inside the ear.",
-      "advice_ar": "المسكن البسيط حسب الجرعة ممكن يساعد. متحطش أي حاجة جوه الودن."
+      "advice_ar": "المسكن البسيط حسب الجرعة ممكن يساعد. متحطش أي حاجة جوه الودن.",
+      "specialty": "ent"
     },
     {
       "chunk_id": "KB-015",
@@ -284,7 +298,8 @@
         "مفصل"
       ],
       "advice_en": "Rest the joint, apply a cold pack, and use simple pain relief as directed.",
-      "advice_ar": "ريّح المفصل وحط كمادات باردة وخد مسكن بسيط حسب الجرعة."
+      "advice_ar": "ريّح المفصل وحط كمادات باردة وخد مسكن بسيط حسب الجرعة.",
+      "specialty": "orthopedics"
     },
     {
       "chunk_id": "GEN-001",
@@ -302,7 +317,8 @@
         "مش كويس"
       ],
       "advice_en": "A clinician will review you soon.",
-      "advice_ar": "هيكشف عليك دكتور قريب."
+      "advice_ar": "هيكشف عليك دكتور قريب.",
+      "specialty": "general_practice"
     },
     {
       "chunk_id": "RF-001",
@@ -317,7 +333,8 @@
         "مش قادر اتنفس"
       ],
       "advice_en": "Severe difficulty breathing or not breathing is an emergency. Call 123 or go to the nearest emergency department.",
-      "advice_ar": "صعوبة التنفس الشديدة أو التوقف عن التنفس حالة طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ."
+      "advice_ar": "صعوبة التنفس الشديدة أو التوقف عن التنفس حالة طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ.",
+      "specialty": "emergency"
     },
     {
       "chunk_id": "RF-002",
@@ -332,7 +349,8 @@
         "وجع في صدري"
       ],
       "advice_en": "Chest pain or pressure may be a heart emergency. Call 123 or go to the nearest emergency department.",
-      "advice_ar": "وجع أو ضغط في الصدر ممكن يكون طوارئ في القلب. اتصل بـ ١٢٣ أو روح أقرب طوارئ."
+      "advice_ar": "وجع أو ضغط في الصدر ممكن يكون طوارئ في القلب. اتصل بـ ١٢٣ أو روح أقرب طوارئ.",
+      "specialty": "emergency"
     },
     {
       "chunk_id": "RF-003",
@@ -347,7 +365,8 @@
         "فاقد الوعي"
       ],
       "advice_en": "Unconsciousness or unresponsiveness is an emergency. Call 123 immediately.",
-      "advice_ar": "فقدان الوعي أو عدم الاستجابة حالة طوارئ. اتصل بـ ١٢٣ فورا."
+      "advice_ar": "فقدان الوعي أو عدم الاستجابة حالة طوارئ. اتصل بـ ١٢٣ فورا.",
+      "specialty": "emergency"
     },
     {
       "chunk_id": "RF-004",
@@ -362,7 +381,8 @@
         "انتحار"
       ],
       "advice_en": "Thoughts of suicide or self-harm need immediate support. Stay with someone you trust, call 123 or go to the nearest emergency department; a clinician is being contacted.",
-      "advice_ar": "أفكار الانتحار أو إيذاء النفس محتاجة دعم فوري. خليك مع حد بتثق فيه، واتصل بـ ١٢٣ أو روح أقرب طوارئ، وإحنا بنكلم دكتور حالا."
+      "advice_ar": "أفكار الانتحار أو إيذاء النفس محتاجة دعم فوري. خليك مع حد بتثق فيه، واتصل بـ ١٢٣ أو روح أقرب طوارئ، وإحنا بنكلم دكتور حالا.",
+      "specialty": "emergency"
     },
     {
       "chunk_id": "RF-005",
@@ -377,7 +397,8 @@
         "جلطه"
       ],
       "advice_en": "Face drooping, arm weakness or speech difficulty may be a stroke. Call 123 now; note the time symptoms started.",
-      "advice_ar": "ميلان الوش أو ضعف الدراع أو تقل الكلام ممكن يكون جلطة. اتصل بـ ١٢٣ حالا واكتب الأعراض بدأت الساعة كام."
+      "advice_ar": "ميلان الوش أو ضعف الدراع أو تقل الكلام ممكن يكون جلطة. اتصل بـ ١٢٣ حالا واكتب الأعراض بدأت الساعة كام.",
+      "specialty": "emergency"
     },
     {
       "chunk_id": "RF-006",
@@ -392,7 +413,8 @@
         "نزيف"
       ],
       "advice_en": "Heavy bleeding that will not stop is an emergency. Press firmly on the wound and call 123.",
-      "advice_ar": "النزيف الشديد اللي مش بيقف حالة طوارئ. اضغط جامد على الجرح واتصل بـ ١٢٣."
+      "advice_ar": "النزيف الشديد اللي مش بيقف حالة طوارئ. اضغط جامد على الجرح واتصل بـ ١٢٣.",
+      "specialty": "emergency"
     },
     {
       "chunk_id": "RF-007",
@@ -407,7 +429,8 @@
         "تشنجات"
       ],
       "advice_en": "A seizure is an emergency. Keep the person safe, do not put anything in their mouth, and call 123.",
-      "advice_ar": "التشنجات حالة طوارئ. خلي الشخص في مكان آمن، متحطش حاجة في بقه، واتصل بـ ١٢٣."
+      "advice_ar": "التشنجات حالة طوارئ. خلي الشخص في مكان آمن، متحطش حاجة في بقه، واتصل بـ ١٢٣.",
+      "specialty": "emergency"
     },
     {
       "chunk_id": "RF-008",
@@ -422,7 +445,8 @@
         "حساسيه"
       ],
       "advice_en": "Swelling of the tongue, lips or throat with breathing difficulty may be a severe allergic reaction. Use an adrenaline pen if prescribed and call 123.",
-      "advice_ar": "ورم اللسان أو الشفايف أو الزور مع صعوبة التنفس ممكن يكون حساسية شديدة. استخدم قلم الأدرينالين لو موصوف لك واتصل بـ ١٢٣."
+      "advice_ar": "ورم اللسان أو الشفايف أو الزور مع صعوبة التنفس ممكن يكون حساسية شديدة. استخدم قلم الأدرينالين لو موصوف لك واتصل بـ ١٢٣.",
+      "specialty": "emergency"
     }
   ]
 }
