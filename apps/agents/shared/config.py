@@ -32,6 +32,24 @@ class Settings(BaseSettings):
     # Demo only: the mock pager "acknowledges" after N seconds. Unset = wait for /pages/{id}/ack.
     mock_pager_auto_ack_seconds: float | None = None
 
+    # Phase 4: voice + SMS (Twilio). Without credentials, SMS goes to an in-memory outbox.
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_phone_number: str = ""          # E.164, the hospital's number (SMS "from")
+    public_base_url: str = ""              # e.g. https://xyz.ngrok.app (signature checks, audio URLs)
+    allow_unsigned_webhooks: bool = False  # dev only: accept webhooks without a Twilio signature
+    voice_language: str = "ar-EG"          # Twilio <Gather> speech recognition language
+    voice_name_ar: str = "Google.ar-XA-Wavenet-B"   # Twilio <Say> voice; check your console
+    voice_name_en: str = "Polly.Joanna-Neural"
+    voice_min_confidence: float = 0.4      # below this, ask the caller to repeat (unless red flag)
+    voice_asr: str = "twilio"              # "twilio" (<Gather speech>) | "whisper" (<Record> + Whisper)
+    voice_tts: str = "twilio_say"          # "twilio_say" | "elevenlabs"
+    whisper_model: str = "large-v3"
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = ""
+    elevenlabs_model: str = "eleven_multilingual_v2"
+    oncall_bridge_number: str = ""         # E.164; if set, emergency calls are bridged to it
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

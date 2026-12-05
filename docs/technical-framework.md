@@ -1006,3 +1006,26 @@ flowchart LR
 | 3. Scheduling + Escalation | 7–8 | Mock calendar, booking, mock pager, SLA timer, output guardrail | Golden journeys (green/yellow/orange/red) pass on chat |
 | 4. Voice + SMS | 9–10  | Twilio voice/SMS, Whisper ASR, TTS, Communication agent                    | Voice round-trip demo in Egyptian Arabic           |
 | 5. Eval + Hardening | 11–13 | Ragas eval, red-team pass, load test, observability dashboards, DPIA, runbook | Section 12 pass criteria met; demo-ready          |
+
+
+### Phase 4 implementation notes
+
+- **Voice set-ups.** Default `VOICE_ASR=twilio` / `VOICE_TTS=twilio_say`: Twilio recognises speech
+  (`<Gather input="speech" language="ar-EG">`) and speaks with `<Say>`; nothing heavy runs on our server.
+  Optional `VOICE_ASR=whisper` (record, then local faster-whisper) and `VOICE_TTS=elevenlabs`
+  (`<Play>` of synthesized audio) sit behind the `Transcriber` / `Synthesizer` interfaces in `apps/channels/asr_tts.py`.
+  A TTS failure falls back to `<Say>`; an ASR failure counts as silence.
+- **Voice channel** (`apps/channels/twilio_voice.py`) is a thin adapter: each webhook becomes one
+  `Orchestrator.handle()` turn, so voice shares every rule of chat (consent, red flags, guardrails).
+  Voice-only wording variants (`*_voice` in `ORCHESTRATOR_MESSAGES`) are picked when `channel == "voice"`.
+- **Low confidence**: below `VOICE_MIN_CONFIDENCE` (0.4) re-ask, max 2, then end with reception/123 advice.
+  Red-flag phrases bypass the confidence check (under-triage is worse than a false alarm).
+- **Emergency on a call**: spoken 123 instructions, page as on chat, then `<Dial ONCALL_BRIDGE_NUMBER>`;
+  `EscalationOutput.voice_bridge` records it.
+- **Communication agent**: booking confirmation SMS after a booking on voice/chat (not on SMS, where the
+  reply already is the confirmation). Max 2 segments (UCS-2 70/67 for Arabic), location dropped first if
+  too long; retry once; the outcome is stored in `SessionState.communication`.
+- **Security**: every Twilio webhook is checked with `RequestValidator`; no auth token = webhooks off.
+- **Not verified here**: real Twilio calls, Twilio's Arabic recognition quality, the Arabic `<Say>` voice name,
+  Whisper on real audio and ElevenLabs output. These need the team's accounts; the tests cover our side of the
+  contract with fakes and `scripts/simulate_call.py` replays a call end-to-end.

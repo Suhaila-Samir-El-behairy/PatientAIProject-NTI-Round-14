@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from apps.agents.communication import CommunicationAgent
 from apps.agents.escalation import EscalationAgent
 from apps.agents.history import HistoryAgent
 from apps.agents.orchestrator import Orchestrator
@@ -15,6 +16,7 @@ from apps.agents.shared.guardrails import get_detector
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.shared.schemas import SymptomSet
 from apps.agents.triage import TriageAgent
+from apps.channels.twilio_sms import OutboxSmsSender
 from apps.rag.embedder import HashingEmbedder
 from apps.rag.episodes import EpisodeIndex
 from apps.rag.indexer import build_index, get_client, load_protocols
@@ -120,11 +122,17 @@ def pager(repo, clock):
 
 
 @pytest.fixture
-def make_orchestrator(repo, retriever, detector, episode_index, calendar, pager, store):
+def sms_outbox():
+    return OutboxSmsSender()
+
+
+@pytest.fixture
+def make_orchestrator(repo, retriever, detector, episode_index, calendar, pager, store, sms_outbox):
     def _make(*extracted: SymptomSet, sla_seconds: float = 0.05) -> Orchestrator:
         triage = TriageAgent(retriever, ScriptedExtractor(*extracted), detector, max_clarify_loops=3)
         escalation = EscalationAgent(pager, sla_seconds, on_update=store.update_escalation)
         return Orchestrator(repo, HistoryAgent(repo, episode_index), triage,
                             SchedulingAgent(calendar), escalation, detector,
-                            hospital_name="Test Hospital")
+                            hospital_name="Test Hospital",
+                            communication=CommunicationAgent(sms_outbox, "Test Hospital", tz=calendar.tz))
     return _make

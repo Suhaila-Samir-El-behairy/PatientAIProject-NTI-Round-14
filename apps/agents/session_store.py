@@ -12,6 +12,13 @@ class InMemorySessionStore:
         self._sessions: dict[str, SessionState] = {}
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._escalations: dict[str, EscalationOutput] = {}   # latest watchdog update per session
+        self._aliases: dict[str, str] = {}   # channel key (e.g. "sms:010...", "call:CA...") -> session_id
+
+    def get_alias(self, key: str) -> str | None:
+        return self._aliases.get(key)
+
+    def set_alias(self, key: str, session_id: str) -> None:
+        self._aliases[key] = session_id
 
     def lock(self, session_id: str) -> asyncio.Lock:
         """One turn at a time per session, so two messages can't race."""

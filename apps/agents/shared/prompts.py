@@ -128,6 +128,20 @@ ORCHESTRATOR_MESSAGES: dict[str, dict[str, str]] = {
         "en": "Here are the earliest available appointments:\n{options}\nReply with the number you want, or \"no\" if none suit you.",
         "ar": "دي أقرب المواعيد المتاحة:\n{options}\nابعت رقم الميعاد اللي يناسبك، أو \"لأ\" لو مفيش حاجة مناسبة.",
     },
+    "propose_slots_voice": {
+        "en": "Here are the earliest available appointments. {options}. Please say the number you want, or say no.",
+        "ar": "دي أقرب المواعيد المتاحة. {options}. قول رقم الميعاد اللي يناسبك، أو قول لأ.",
+    },
+    "slot_choice_unclear_voice": {
+        "en": "Please say one, two or three, or say no.",
+        "ar": "قول واحد أو اتنين أو تلاتة، أو قول لأ.",
+    },
+    "ask_consent_voice": {
+        "en": ("Before we continue: to assess your symptoms I need to use your health information. "
+               "It is kept secure, used only for your care, and you can withdraw at any time. Do you agree? Please say yes or no."),
+        "ar": ("قبل ما نكمل: عشان أقدر أقيّم الأعراض محتاج أستخدم بياناتك الصحية. البيانات محفوظة بأمان "
+               "ومش هتستخدم غير لعلاجك، وتقدر تلغي الموافقة في أي وقت. موافق؟ قول أيوه أو لأ."),
+    },
     "slot_choice_unclear": {
         "en": "Please reply with the number of the appointment (1, 2 or 3), or \"no\".",
         "ar": "ابعت رقم الميعاد (١ أو ٢ أو ٣)، أو \"لأ\".",

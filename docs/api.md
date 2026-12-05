@@ -84,3 +84,39 @@ For demos, set `MOCK_PAGER_AUTO_ACK_SECONDS=8` so the first contact "acknowledge
 
 Demo patients (synthetic): `01000000001` Ahmed Hassan (69, hypertension + diabetes, consent on file),
 `01100000002` Mona Ali (no consent on file), `01200000003` Sara Ibrahim (English, asthma, consent on file).
+
+## Voice + SMS (Twilio webhooks)
+
+All take Twilio's `application/x-www-form-urlencoded` webhook body and return TwiML
+(`application/xml`). Requests must carry a valid `X-Twilio-Signature` (computed with
+`TWILIO_AUTH_TOKEN` over `PUBLIC_BASE_URL` + path); otherwise **403**. With no auth token
+configured the webhooks are disabled, unless `ALLOW_UNSIGNED_WEBHOOKS=true` (local simulation only).
+
+| Method | Path | Twilio fields used | Returns |
+| ------ | ---- | ------------------ | ------- |
+| POST | `/voice/incoming` | `CallSid`, `From` | Greeting + `<Gather input="speech" language="ar-EG">` (or `<Record>` when `VOICE_ASR=whisper`) |
+| POST | `/voice/turn` | `CallSid`, `SpeechResult`, `Confidence` | Spoken replies; `<Gather>` again, or `<Hangup>` / `<Dial>` at the end |
+| POST | `/voice/recording` | `CallSid`, `RecordingUrl` | Same as `/voice/turn`, after Whisper transcription |
+| POST | `/voice/status` | `CallSid`, `CallStatus` | 204. `completed`/`busy`/`failed`/`no-answer`/`canceled` close the session (`end_reason=caller_hung_up`) |
+| GET | `/voice/audio/{id}` | | `audio/mpeg` produced by ElevenLabs, for `<Play>` |
+| POST | `/sms/incoming` | `From`, `Body`, `MessageSid` | `<Message>` replies; one conversation per phone number until it ends |
+
+Call behaviour:
+
+- One session per call (`call-<CallSid>`). The caller's number identifies them, so there is no phone question.
+- Questions are worded for speech ("say the number", "say yes or no") and the recogniser gets hints for the expected answers.
+- Silence or confidence below `VOICE_MIN_CONFIDENCE`: "sorry, say that again", at most twice, then a polite goodbye with
+  the 123 / reception advice. A red-flag phrase is acted on **even at low confidence**.
+- Emergency: the 123 instructions are spoken, the on-call chain is paged, and when `ONCALL_BRIDGE_NUMBER` is set the call is
+  bridged there with `<Dial>`.
+- If the assistant fails (e.g. the LLM is unavailable) the caller hears a safe fallback and the call ends; it never goes silent.
+- After a booking on voice or chat, the Communication agent sends a confirmation SMS (≤ 2 segments; time, place and reference
+  only, no clinical details). It retries once; a failure is recorded in the session, not shown to the patient. Without Twilio
+  credentials SMS go to an in-memory outbox.
+
+Simulate a call locally (no Twilio needed):
+
+```bash
+python scripts/simulate_call.py --emergency
+python scripts/simulate_call.py --from 01100000002 --say "عندي سخونية وكحة من يومين" --say "أيوه موافق" --say "التاني"
+```

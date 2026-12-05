@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
+from apps.agents.communication import CommunicationAgent
 from apps.agents.escalation import EscalationAgent
 from apps.agents.history import HistoryAgent
 from apps.agents.orchestrator import Orchestrator
@@ -18,6 +19,9 @@ from apps.rag.embedder import get_embedder
 from apps.rag.episodes import EpisodeIndex
 from apps.rag.indexer import build_index, get_client
 from apps.rag.retriever import ProtocolRetriever
+from apps.channels.asr_tts import AudioCache, get_synthesizer, get_transcriber
+from apps.channels.twilio_sms import SmsChannel, SmsSender, get_sms_sender
+from apps.channels.twilio_voice import VoiceChannel
 
 
 @dataclass
@@ -26,11 +30,15 @@ class Services:
     store: InMemorySessionStore
     pager: MockPager
     calendar: MockCalendar
+    sms_sender: SmsSender
+    voice: VoiceChannel
+    sms: SmsChannel
+    audio_cache: AudioCache
 
 
 def build_services(calendar: MockCalendar | None = None, store: InMemorySessionStore | None = None,
                    sla_seconds: float | None = None, triage: TriageAgent | None = None,
-                   auto_ack_seconds: float | None = None) -> Services:
+                   auto_ack_seconds: float | None = None, sms_sender: SmsSender | None = None) -> Services:
     import json
     from pathlib import Path
 
@@ -47,11 +55,17 @@ def build_services(calendar: MockCalendar | None = None, store: InMemorySessionS
                       auto_ack_seconds=auto_ack_seconds if auto_ack_seconds is not None
                       else settings.mock_pager_auto_ack_seconds)
     triage = triage or TriageAgent(ProtocolRetriever(build_index(client, embedder), embedder))
+    sms_sender = sms_sender or get_sms_sender()
     orchestrator = Orchestrator(
         repo, HistoryAgent(repo, episodes), triage, SchedulingAgent(calendar),
         EscalationAgent(pager, sla_seconds, on_update=store.update_escalation),
+        communication=CommunicationAgent(sms_sender, tz=calendar.tz),
     )
-    return Services(orchestrator, store, pager, calendar)
+    audio_cache = AudioCache()
+    voice = VoiceChannel(orchestrator, store, transcriber=get_transcriber(),
+                         synthesizer=get_synthesizer(), audio_cache=audio_cache)
+    return Services(orchestrator, store, pager, calendar, sms_sender, voice,
+                    SmsChannel(orchestrator, store), audio_cache)
 
 
 @lru_cache(maxsize=1)
@@ -69,3 +83,15 @@ def get_session_store() -> InMemorySessionStore:
 
 def get_pager() -> MockPager:
     return get_services().pager
+
+
+def get_voice_channel() -> VoiceChannel:
+    return get_services().voice
+
+
+def get_sms_channel() -> SmsChannel:
+    return get_services().sms
+
+
+def get_audio_cache() -> AudioCache:
+    return get_services().audio_cache

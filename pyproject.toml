@@ -19,9 +19,15 @@ dependencies = [
   "tenacity>=9.0.0",
   "rich>=13.9.0",          # pretty console output
   "tzdata>=2024.1",        # Africa/Cairo on slim images / Windows
+  "twilio>=9.0.0",         # TwiML, webhook signature validation, SMS
+  "python-multipart>=0.0.9",  # form-encoded Twilio webhooks
+  "httpx>=0.27.0",         # ElevenLabs TTS, Twilio recording download
 ]
 
 [project.optional-dependencies]
+voice-local = [
+  "faster-whisper>=1.0.0", # local Whisper ASR (VOICE_ASR=whisper); downloads the model on first use
+]
 dev = [
   "pytest>=8.3.0",
   "pytest-asyncio>=0.24.0",

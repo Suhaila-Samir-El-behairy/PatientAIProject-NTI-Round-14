@@ -14,7 +14,7 @@ Escalation) coordinated by a LangGraph orchestrator.
 | [docs/business-proposal.md](docs/business-proposal.md) | Problem, solution, patient journey, ethics |
 | [docs/technical-framework.md](docs/technical-framework.md) | Architecture, agent contracts, RAG, data, testing, phases |
 | [docs/dpia.md](docs/dpia.md) | Data protection impact assessment (to do) |
-| [docs/api.md](docs/api.md) | HTTP API reference (`/chat`, `/pages`) |
+| [docs/api.md](docs/api.md) | HTTP API reference (`/chat`, `/pages`, voice + SMS webhooks) |
 | [docs/runbook.md](docs/runbook.md) | Operations runbook (to do) |
 
 ## Quickstart
@@ -38,6 +38,20 @@ docker compose up --build
 
 Health check: `GET http://localhost:8000/health`
 
+### Try a phone call without a phone
+
+```bash
+python scripts/simulate_call.py --emergency        # Arabic red-flag call, no API key needed
+python scripts/simulate_call.py                    # type what the caller says (needs GOOGLE_API_KEY)
+```
+
+### Real phone calls (Twilio)
+
+1. Buy/verify a Twilio number; put `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` in `.env`.
+2. Expose the app: `ngrok http 8000`, and set `PUBLIC_BASE_URL` to the https URL.
+3. In the Twilio console, for the number: Voice "A call comes in" → `POST {PUBLIC_BASE_URL}/voice/incoming`,
+   call status changes → `POST {PUBLIC_BASE_URL}/voice/status`, Messaging → `POST {PUBLIC_BASE_URL}/sms/incoming`.
+
 ## Status
 
 | Phase | State |
@@ -46,7 +60,8 @@ Health check: `GET http://localhost:8000/health`
 | 1. Triage + RAG | Done: red-flag guardrail (EN + Egyptian Arabic), clinical KB + Chroma retrieval, deterministic scorer, Triage agent, gold-set eval (97% band agreement, 0 under-triage on 32 illustrative cases) |
 | 2. Orchestrator + History | Done: LangGraph state machine (identify → consent → history → triage → route), red-flag and human-handoff shortcuts at any step, consent records (Law 151), hash-chained audit log, History agent on 50 synthetic patients with episodic memory, `POST /chat` |
 | 3. Scheduling + Escalation | Done: mock calendar (10 clinics, Cairo time, Sun–Thu + Sat), slot proposal + booking by band window, specialty routing with GP fallback, mock pager with SBAR summary and 30 s SLA watchdog walking the on-call chain, staff `/pages` endpoints, output guardrail on every reply, golden journeys (green/yellow/orange/red) end-to-end |
-| 4. Voice + SMS | Next |
+| 4. Voice + SMS | Done: Twilio voice webhooks (Egyptian-Arabic speech in, spoken replies out, re-prompts on silence / low confidence, emergency bridge to on-call), inbound SMS conversations, Communication agent sending ≤2-segment booking SMS, webhook signature checks, Whisper + ElevenLabs adapters, call simulator. Real calls need your Twilio account (see below) |
+| 5. Eval + Hardening | Next |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 

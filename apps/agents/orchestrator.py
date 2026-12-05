@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 
 from langgraph.graph import END, START, StateGraph
 
+from apps.agents.communication import CommunicationAgent
 from apps.agents.escalation import EscalationAgent
 from apps.agents.history import HistoryAgent
 from apps.agents.scheduling import SchedulingAgent, SlotUnavailableError
@@ -59,12 +60,14 @@ class Orchestrator:
 
     def __init__(self, repo: PatientRepository, history: HistoryAgent, triage: TriageAgent,
                  scheduling: SchedulingAgent, escalation: EscalationAgent,
-                 detector: RedFlagDetector | None = None, hospital_name: str | None = None):
+                 detector: RedFlagDetector | None = None, hospital_name: str | None = None,
+                 communication: CommunicationAgent | None = None):
         self.repo = repo
         self.history = history
         self.triage = triage
         self.scheduling = scheduling
         self.escalation = escalation
+        self.communication = communication
         self.detector = detector or get_detector()
         self.hospital_name = hospital_name or get_settings().pilot_hospital_name
         self.graph = self._build()
@@ -133,6 +136,8 @@ class Orchestrator:
     # Helpers
     # ------------------------------------------------------------------ #
     def _say(self, state: SessionState, key: str, **fmt) -> None:
+        if state.channel == "voice" and f"{key}_voice" in prompts.ORCHESTRATOR_MESSAGES:
+            key = f"{key}_voice"          # spoken wording ("say the number" vs "send the number")
         text = prompts.ORCHESTRATOR_MESSAGES[key][_lang(state)].format(**fmt)
         state.messages.append(Message(role="assistant", content=text, agent=self.name))
 
@@ -382,6 +387,9 @@ class Orchestrator:
         return self._goto(state, None, "consent denied: end session")
 
     async def _confirm(self, state: SessionState) -> dict:
+        booked = state.scheduling is not None and state.scheduling.status == "booked"
+        if booked and self.communication and state.patient.phone and state.channel != "sms":
+            state = await self.communication.send_booking_confirmation(state)   # SMS copy
         self._say(state, "closing", hospital=self.hospital_name)
         state.current_step = "end"
         state.end_session = True
