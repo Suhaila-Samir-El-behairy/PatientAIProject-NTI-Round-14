@@ -70,6 +70,43 @@ class PatientRef(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
+# Triage building blocks
+# --------------------------------------------------------------------------- #
+class Symptom(BaseModel):
+    """One symptom, using the canonical ids from data/knowledge/triage_protocols.json."""
+    name: str = Field(description="Canonical symptom id, e.g. 'fever', 'abdominal_pain'")
+    severity: Optional[int] = Field(default=None, ge=0, le=10,
+                                    description="Patient-reported severity 0-10, null if not stated")
+    duration_hours: Optional[float] = Field(default=None, ge=0,
+                                            description="How long it has lasted, null if not stated")
+
+
+class SymptomSet(BaseModel):
+    """What the LLM extracts from the dialogue. It never contains a score."""
+    chief_complaint: str = ""
+    symptoms: list[Symptom] = []
+    age: Optional[int] = Field(default=None, ge=0, le=120,
+                               description="Age if stated in the conversation")
+    pregnant: Optional[bool] = None
+    red_flags: list[str] = Field(default=[], description="Red-flag ids described indirectly")
+    refuses_info: bool = False
+    wants_human: bool = False
+
+
+class Chunk(BaseModel):
+    """A retrieved knowledge-base chunk."""
+    chunk_id: str
+    text: str
+    kind: Literal["symptom", "red_flag", "general"] = "symptom"
+    symptom: Optional[str] = None
+    base_weight: float = 0.0
+    advice_en: str = ""
+    advice_ar: str = ""
+    source: str = ""
+    score: Optional[float] = None        # similarity, when retrieved by search
+
+
+# --------------------------------------------------------------------------- #
 # Agent outputs
 # --------------------------------------------------------------------------- #
 class HistoryOutput(BaseModel):
