@@ -1,0 +1,41 @@
+{
+  "_note": "ILLUSTRATIVE LIST FOR THE DIPLOMA PILOT. Must be reviewed and extended by a clinician before any real use. Phrases are matched after normalization (apps/agents/shared/text.py); English phrases match on word boundaries, Arabic phrases as substrings.",
+  "red_flags": {
+    "breathing_difficulty": {
+      "en": ["can't breathe", "cannot breathe", "can not breathe", "not breathing", "stopped breathing", "choking", "struggling to breathe"],
+      "ar": ["مش قادر اتنفس", "مش عارف اتنفس", "مش قادره اتنفس", "مش عارفه اتنفس", "نفسي مقطوع", "ضيق تنفس شديد", "بتخنق", "مبيتنفسش", "مش بيتنفس"]
+    },
+    "chest_pain": {
+      "en": ["chest pain", "pain in my chest", "chest is hurting", "chest hurts", "chest tightness", "pressure in my chest"],
+      "ar": ["وجع في صدري", "وجع في الصدر", "الم في الصدر", "الم في صدري", "صدري بيوجعني", "صدري واجعني", "تقل على صدري", "ضغط على صدري"]
+    },
+    "unconscious": {
+      "en": ["unconscious", "passed out", "not responding", "unresponsive", "won't wake up"],
+      "ar": ["اغمي عليه", "اغمي عليها", "اغمي عليا", "فاقد الوعي", "فاقده الوعي", "مش بيرد علينا", "مش بيفوق", "مش بتفوق"]
+    },
+    "suicidal": {
+      "en": ["suicide", "suicidal", "kill myself", "want to die", "end my life", "hurt myself"],
+      "ar": ["عايز اموت", "عايزه اموت", "هنتحر", "انتحار", "اقتل نفسي", "اموت نفسي", "هموت نفسي", "انهي حياتي"]
+    },
+    "stroke_symptoms": {
+      "en": ["face drooping", "face is drooping", "slurred speech", "can't move my arm", "can't move my leg", "one side of my body", "sudden weakness"],
+      "ar": ["وشه مايل", "وشي مايل", "بقه مايل", "كلامه تقيل", "لسانه تقيل", "مش قادر احرك ايدي", "مش قادر احرك رجلي", "نص جسمي", "نص جسمه"]
+    },
+    "severe_bleeding": {
+      "en": ["bleeding heavily", "heavy bleeding", "won't stop bleeding", "can't stop the bleeding", "bleeding a lot", "vomiting blood", "coughing up blood"],
+      "ar": ["نزيف جامد", "نزيف شديد", "الدم مش بيقف", "بينزف كتير", "بنزف كتير", "بيرجع دم", "بكح دم", "بيكح دم"]
+    },
+    "seizure": {
+      "en": ["seizure", "seizing", "convulsing", "convulsions", "having a fit"],
+      "ar": ["تشنجات", "تشنج", "بيتشنج", "بتتشنج", "جاله تشنج", "جاتله تشنجات"]
+    },
+    "anaphylaxis": {
+      "en": ["throat is closing", "throat closing", "swollen tongue", "tongue is swelling", "lips swelling"],
+      "ar": ["زوري بيقفل", "لساني ورم", "لساني وارم", "شفايفي ورمت", "وشي ورم وبتخنق"]
+    }
+  },
+  "handoff_human": {
+    "en": ["real person", "human agent", "talk to a human", "speak to a human", "talk to someone real", "speak to a person", "talk to a person"],
+    "ar": ["عايز اكلم حد", "عايزه اكلم حد", "اكلم بني ادم", "اكلم انسان", "دكتور حقيقي", "عايز اكلم موظف", "حد حقيقي"]
+  }
+}

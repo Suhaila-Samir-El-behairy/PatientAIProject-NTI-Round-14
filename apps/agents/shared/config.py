@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     chroma_persist_dir: str = "./.chroma"
     kb_collection: str = "clinical_protocols"
+    # "hashing" = offline, no key, good enough for dev/tests; "google" = Gemini embeddings
+    embedding_provider: str = "hashing"
+    embedding_model: str = "models/gemini-embedding-001"
+    protocols_path: str = "data/knowledge/triage_protocols.json"
+    red_flags_path: str = "data/knowledge/red_flags.json"
+    triage_max_clarify_loops: int = 3
     log_level: str = "INFO"
     app_lang_default: str = "ar-EG"
     pilot_hospital_name: str = "Pilot Hospital"
