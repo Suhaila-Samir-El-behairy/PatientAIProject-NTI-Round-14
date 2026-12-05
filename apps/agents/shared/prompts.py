@@ -75,3 +75,65 @@ CLARIFYING_QUESTIONS: dict[str, dict[str, str]] = {
         "ar": "الموضوع ده بدأ من إمتى؟",
     },
 }
+
+# --------------------------------------------------------------------------- #
+# Orchestrator messages
+# --------------------------------------------------------------------------- #
+ORCHESTRATOR_MESSAGES: dict[str, dict[str, str]] = {
+    "ask_phone": {
+        "en": "To find your file, what is your mobile number?",
+        "ar": "عشان أوصل لملفك، ممكن رقم موبايلك؟",
+    },
+    "invalid_phone": {
+        "en": "I couldn't read that number. Please send an Egyptian mobile number, like 01012345678.",
+        "ar": "مقدرتش أقرا الرقم. ابعتلي رقم موبايل مصري، زي 01012345678.",
+    },
+    "no_phone_continue": {
+        "en": "No problem, we can continue without opening your file.",
+        "ar": "مفيش مشكلة، نقدر نكمل من غير ما نفتح ملفك.",
+    },
+    "greet_returning": {
+        "en": "Welcome back{name}.",
+        "ar": "أهلا بيك تاني{name}.",
+    },
+    "greet_new": {
+        "en": "Welcome! I've opened a new file for you.",
+        "ar": "أهلا بيك! فتحتلك ملف جديد.",
+    },
+    "ask_consent": {
+        "en": ("Before we continue: to assess your symptoms I need to use your health information "
+               "(what you tell me and your medical history at this hospital). It is stored securely, "
+               "used only for your care, and you can withdraw this permission at any time. "
+               "Do you agree? (yes / no)"),
+        "ar": ("قبل ما نكمل: عشان أقدر أقيّم الأعراض محتاج أستخدم بياناتك الصحية "
+               "(اللي هتقولهالي وتاريخك الطبي في المستشفى). البيانات محفوظة بأمان ومش هتستخدم "
+               "غير لعلاجك، وتقدر تلغي الموافقة في أي وقت. موافق؟ (أيوه / لأ)"),
+    },
+    "consent_unclear": {
+        "en": "Sorry, please answer yes or no.",
+        "ar": "معلش، رد بأيوه أو لأ.",
+    },
+    "consent_thanks": {
+        "en": "Thank you.",
+        "ar": "شكرا.",
+    },
+    "refuse": {
+        "en": ("No problem. Without your permission I can't assess symptoms, but our reception team "
+               "can help you by phone. If this is an emergency, call 123. You can message us again "
+               "any time if you change your mind."),
+        "ar": ("مفيش مشكلة. من غير موافقتك مقدرش أقيّم الأعراض، بس الاستقبال يقدر يساعدك في التليفون. "
+               "لو دي حالة طوارئ اتصل بـ ١٢٣. وتقدر تكلمنا تاني في أي وقت لو غيرت رأيك."),
+    },
+    "schedule_pending": {
+        "en": "Our booking team will contact you to confirm the appointment time.",
+        "ar": "فريق الحجز هيكلمك عشان يأكد معاك ميعاد الكشف.",
+    },
+    "closing": {
+        "en": "Thank you for contacting {hospital}. Take care.",
+        "ar": "شكرا إنك كلمت {hospital}. ألف سلامة عليك.",
+    },
+    "session_ended": {
+        "en": "This conversation has ended. Please start a new chat if you need anything else.",
+        "ar": "المحادثة دي خلصت. ابدأ محادثة جديدة لو محتاج أي حاجة تانية.",
+    },
+}

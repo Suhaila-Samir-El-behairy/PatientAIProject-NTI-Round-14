@@ -22,7 +22,7 @@ NextAction = Literal[
 ]
 Step = Literal[
     "intake", "identify", "consent", "history", "triage",
-    "self_care", "schedule", "escalate", "confirm", "followup", "end",
+    "self_care", "schedule", "escalate", "confirm", "followup", "refuse", "end",
 ]
 
 # Upper bound (inclusive) of each band's risk score range.
@@ -226,6 +226,9 @@ class SessionState(BaseModel):
     current_step: Step = "intake"
     next_agent: Optional[str] = None
     end_session: bool = False
+    pending_question: Optional[Literal["phone", "consent", "triage"]] = None  # awaiting the user
+    retries: dict[str, int] = {}         # re-asks per question, e.g. {"consent": 1}
+    end_reason: Optional[str] = None
 
     # Observability
     trace: list[dict] = []               # append-only agent decisions

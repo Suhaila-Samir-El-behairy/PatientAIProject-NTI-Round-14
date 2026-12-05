@@ -1,0 +1,128 @@
+"""Mock EHR: patient repository backed by the synthetic JSON file (docs section 8.1).
+
+In-memory for the pilot. The method names match the History Agent tools so a
+Postgres / FHIR implementation can replace it later.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import re
+from datetime import date, datetime, timezone
+from pathlib import Path
+from threading import Lock
+
+from apps.agents.shared.audit import AuditLog
+
+DEFAULT_PATH = Path("data/synthetic/patients.json")
+EGYPT_MOBILE = re.compile(r"^01[0125]\d{8}$")
+PROFILE_UPDATE_WHITELIST = {"name", "language", "contact_preferences"}
+
+
+class ConsentRequiredError(PermissionError):
+    pass
+
+
+def age_from_dob(dob: str | None, today: date | None = None) -> int | None:
+    if not dob:
+        return None
+    born = date.fromisoformat(dob)
+    today = today or date.today()
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+class PatientRepository:
+    def __init__(self, patients: list[dict], audit: AuditLog | None = None):
+        self._by_id = {p["patient_id"]: copy.deepcopy(p) for p in patients}
+        self._lock = Lock()
+        self.audit = audit or AuditLog()
+
+    @classmethod
+    def from_file(cls, path: str | Path = DEFAULT_PATH, audit: AuditLog | None = None) -> "PatientRepository":
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls(data["patients"], audit)
+
+    # -- identity (non-clinical, allowed before consent) -------------------- #
+    def lookup(self, *, phone: str | None = None, patient_id: str | None = None,
+               name: str | None = None) -> list[dict]:
+        """Return identity-only records (id, name, phone, language)."""
+        if patient_id:
+            hits = [self._by_id[patient_id]] if patient_id in self._by_id else []
+        elif phone:
+            hits = [p for p in self._by_id.values() if p["phone"] == phone]
+        elif name:
+            hits = [p for p in self._by_id.values() if p["name"].lower() == name.strip().lower()]
+        else:
+            hits = []
+        return [{k: p.get(k) for k in ("patient_id", "name", "phone", "language")} for p in hits]
+
+    def register(self, phone: str, name: str | None = None, language: str = "ar-EG") -> dict:
+        with self._lock:
+            pid = f"P{len(self._by_id) + 1:04d}"
+            while pid in self._by_id:
+                pid = f"P{int(pid[1:]) + 1:04d}"
+            self._by_id[pid] = {
+                "patient_id": pid, "name": name, "phone": phone, "dob": None, "sex": None,
+                "language": language, "conditions": [], "allergies": [], "medications": [],
+                "consent": [], "episodes": [],
+            }
+        self.audit.record("system", "register_patient", tool="register", input={"phone": phone},
+                          output={"patient_id": pid})
+        return self.lookup(patient_id=pid)[0]
+
+    # -- consent (Law 151/2020) ------------------------------------------- #
+    def has_consent(self, patient_id: str, scope: str = "clinical") -> bool:
+        p = self._by_id.get(patient_id)
+        return bool(p) and any(c["scope"] == scope and not c.get("revoked_at") for c in p["consent"])
+
+    def record_consent(self, patient_id: str, scope: str = "clinical", granted: bool = True) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            p = self._by_id[patient_id]
+            if granted:
+                p["consent"].append({"scope": scope, "granted_at": now, "revoked_at": None})
+            else:
+                for c in p["consent"]:
+                    if c["scope"] == scope and not c.get("revoked_at"):
+                        c["revoked_at"] = now
+        self.audit.record(f"patient:{patient_id}", "consent_granted" if granted else "consent_denied",
+                          input={"scope": scope})
+
+    # -- clinical (consent required) -------------------------------------- #
+    def get_clinical(self, patient_id: str, *, agent: str = "history") -> dict:
+        if not self.has_consent(patient_id):
+            self.audit.record(f"agent:{agent}", "read_clinical_denied", agent=agent,
+                              tool="get_patient", input={"patient_id": patient_id})
+            raise ConsentRequiredError(f"no clinical consent for {patient_id}")
+        record = copy.deepcopy(self._by_id[patient_id])
+        self.audit.record(f"agent:{agent}", "read_clinical", agent=agent, tool="get_patient",
+                          input={"patient_id": patient_id}, output=record)
+        return record
+
+    def update_profile(self, patient_id: str, fields: dict, *, agent: str = "history") -> dict:
+        bad = set(fields) - PROFILE_UPDATE_WHITELIST
+        if bad:
+            self.audit.record(f"agent:{agent}", "update_profile_rejected", agent=agent,
+                              tool="update_profile", input={"patient_id": patient_id, "fields": sorted(bad)})
+            raise ValueError(f"fields not allowed in update_profile: {sorted(bad)}")
+        with self._lock:
+            self._by_id[patient_id].update(fields)
+        self.audit.record(f"agent:{agent}", "update_profile", agent=agent, tool="update_profile",
+                          input={"patient_id": patient_id, "fields": sorted(fields)})
+        return self.lookup(patient_id=patient_id)[0]
+
+    def add_episode(self, patient_id: str, summary: str, *, agent: str = "history") -> dict:
+        if not self.has_consent(patient_id):
+            raise ConsentRequiredError(f"no clinical consent for {patient_id}")
+        with self._lock:
+            eps = self._by_id[patient_id]["episodes"]
+            ep = {"episode_id": f"E{patient_id[1:]}-{len(eps) + 1}",
+                  "date": date.today().isoformat(), "summary": summary}
+            eps.append(ep)
+        self.audit.record(f"agent:{agent}", "add_episode", agent=agent, tool="add_episode",
+                          input={"patient_id": patient_id}, output=ep)
+        return ep
+
+    def all_episodes(self) -> list[dict]:
+        """For indexing only (internal, not exposed to agents)."""
+        return [{**e, "patient_id": p["patient_id"]} for p in self._by_id.values() for e in p["episodes"]]
