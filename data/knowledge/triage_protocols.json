@@ -1,0 +1,428 @@
+{
+  "_note": "ILLUSTRATIVE TRIAGE KNOWLEDGE BASE FOR THE DIPLOMA PILOT, loosely modelled on general NICE/WHO triage principles. Weights and wording are NOT clinically validated and must be reviewed by a clinician before any real use. base_weight is the symptom's contribution to the risk score at maximum severity (see apps/agents/shared/scoring.py).",
+  "version": "0.1.0",
+  "chunks": [
+    {
+      "chunk_id": "KB-001",
+      "kind": "symptom",
+      "symptom": "fever",
+      "base_weight": 0.45,
+      "source": "Illustrative, after NICE NG143 / WHO IMCI principles",
+      "text_en": "Fever: raised body temperature. Assess height and duration of fever, age, and associated symptoms (rash, stiff neck, breathing difficulty, confusion). Infants under 1 year with fever need same-day assessment. Fever over 3 days needs review.",
+      "text_ar": "سخونية / حرارة عالية. نسأل عن درجة الحرارة ومدتها والسن والأعراض المصاحبة زي الطفح أو تيبس الرقبة أو صعوبة التنفس أو التوهان. الأطفال أقل من سنة عندهم سخونية محتاجين كشف في نفس اليوم.",
+      "keywords": [
+        "fever",
+        "temperature",
+        "hot",
+        "سخونيه",
+        "حراره",
+        "سخن"
+      ],
+      "advice_en": "Rest, drink plenty of fluids, and use paracetamol as directed on the pack. Seek care sooner if the fever rises, lasts more than 3 days, or new symptoms appear.",
+      "advice_ar": "ارتاح واشرب سوايل كتير، وممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة. لو الحرارة زادت أو كملت أكتر من ٣ أيام أو ظهرت أعراض جديدة لازم تكشف بدري."
+    },
+    {
+      "chunk_id": "KB-002",
+      "kind": "symptom",
+      "symptom": "cough",
+      "base_weight": 0.3,
+      "source": "Illustrative, after NICE NG120 principles",
+      "text_en": "Cough: assess duration, sputum, blood, fever and breathlessness. Most acute coughs settle within 3 weeks. Cough with blood or severe breathlessness is a red flag.",
+      "text_ar": "كحة: نسأل عن المدة والبلغم ولو فيه دم أو سخونية أو نهجان. أغلب الكحة بتخف خلال ٣ أسابيع. الكحة بدم أو النهجان الشديد علامة خطر.",
+      "keywords": [
+        "cough",
+        "phlegm",
+        "كحه",
+        "بكح",
+        "بلغم"
+      ],
+      "advice_en": "Drink warm fluids, rest, and honey may soothe the throat (not for babies under 1). Book a visit if the cough lasts more than 3 weeks.",
+      "advice_ar": "اشرب مشروبات دافية وارتاح، والعسل ممكن يريح الزور (مش للأطفال أقل من سنة). احجز كشف لو الكحة كملت أكتر من ٣ أسابيع."
+    },
+    {
+      "chunk_id": "KB-003",
+      "kind": "symptom",
+      "symptom": "sore_throat",
+      "base_weight": 0.2,
+      "source": "Illustrative, after NICE NG84 principles",
+      "text_en": "Sore throat: usually self-limiting within a week. Red flags: difficulty swallowing saliva, drooling, muffled voice, or breathing difficulty.",
+      "text_ar": "التهاب / وجع الزور: غالبا بيخف لوحده خلال أسبوع. علامات الخطر: صعوبة بلع الريق، أو الريالة، أو تغير الصوت، أو صعوبة التنفس.",
+      "keywords": [
+        "sore throat",
+        "throat pain",
+        "زوري",
+        "الزور",
+        "بلع"
+      ],
+      "advice_en": "Warm drinks, salt-water gargles and paracetamol can help. Book a visit if it lasts more than a week.",
+      "advice_ar": "المشروبات الدافية والغرغرة بمية وملح والباراسيتامول ممكن يساعدوا. احجز كشف لو كمل أكتر من أسبوع."
+    },
+    {
+      "chunk_id": "KB-004",
+      "kind": "symptom",
+      "symptom": "runny_nose",
+      "base_weight": 0.1,
+      "source": "Illustrative, common cold self-care",
+      "text_en": "Runny or blocked nose, sneezing: common cold, usually resolves in 7 to 10 days.",
+      "text_ar": "رشح أو انسداد الأنف أو عطس: برد عادي وغالبا بيخف خلال ٧ لـ ١٠ أيام.",
+      "keywords": [
+        "runny nose",
+        "cold",
+        "sneezing",
+        "رشح",
+        "زكام",
+        "برد",
+        "مناخيري"
+      ],
+      "advice_en": "Rest, fluids, and saline nose drops can help.",
+      "advice_ar": "الراحة والسوايل ونقط المية والملح للأنف ممكن يساعدوا."
+    },
+    {
+      "chunk_id": "KB-005",
+      "kind": "symptom",
+      "symptom": "headache",
+      "base_weight": 0.35,
+      "source": "Illustrative, after NICE CG150 principles",
+      "text_en": "Headache: assess onset, severity, pattern. Red flags: sudden 'worst ever' headache, headache with fever and stiff neck, confusion, weakness, or after head injury.",
+      "text_ar": "صداع: نسأل بدأ إمتى وقد إيه شديد. علامات الخطر: صداع مفاجئ وأشد صداع في حياتك، أو صداع مع سخونية وتيبس رقبة، أو توهان، أو ضعف، أو بعد خبطة في الدماغ.",
+      "keywords": [
+        "headache",
+        "head pain",
+        "migraine",
+        "صداع",
+        "دماغي",
+        "راسي"
+      ],
+      "advice_en": "Rest in a quiet room, drink water, and use simple pain relief as directed. Book a visit if headaches keep coming back.",
+      "advice_ar": "ارتاح في مكان هادي واشرب مية وخد مسكن بسيط حسب الجرعة. احجز كشف لو الصداع بيتكرر."
+    },
+    {
+      "chunk_id": "KB-006",
+      "kind": "symptom",
+      "symptom": "abdominal_pain",
+      "base_weight": 0.55,
+      "source": "Illustrative, acute abdominal pain triage principles",
+      "text_en": "Abdominal pain: assess location, severity, duration, vomiting, fever, and pregnancy. Severe or worsening pain, rigid abdomen, or pain in pregnancy needs same-day assessment.",
+      "text_ar": "وجع البطن / المغص: نسأل عن مكان الوجع وشدته ومدته ولو فيه ترجيع أو سخونية أو حمل. الوجع الشديد أو اللي بيزيد أو الوجع أثناء الحمل محتاج كشف في نفس اليوم.",
+      "keywords": [
+        "abdominal pain",
+        "stomach ache",
+        "belly pain",
+        "cramps",
+        "بطني",
+        "مغص",
+        "معدتي"
+      ],
+      "advice_en": "Avoid heavy meals and sip water. Seek care sooner if the pain becomes severe, constant, or you develop fever or vomiting.",
+      "advice_ar": "ابعد عن الأكل التقيل واشرب مية على مراحل. لو الوجع بقى شديد أو مستمر أو جالك سخونية أو ترجيع لازم تكشف بدري."
+    },
+    {
+      "chunk_id": "KB-007",
+      "kind": "symptom",
+      "symptom": "vomiting",
+      "base_weight": 0.45,
+      "source": "Illustrative, after NICE CG84 principles",
+      "text_en": "Vomiting: assess frequency, ability to keep fluids down, signs of dehydration, blood in vomit. Unable to keep fluids for 24 hours needs review.",
+      "text_ar": "ترجيع / قيء: نسأل كام مرة، وقادر تشرب ولا لأ، وعلامات الجفاف، ولو فيه دم. لو مش قادر تشرب لمدة ٢٤ ساعة محتاج كشف.",
+      "keywords": [
+        "vomiting",
+        "throwing up",
+        "nausea",
+        "ترجيع",
+        "برجع",
+        "قيء",
+        "غثيان"
+      ],
+      "advice_en": "Take small, frequent sips of water or oral rehydration solution.",
+      "advice_ar": "اشرب رشفات صغيرة كتير من المية أو محلول معالجة الجفاف."
+    },
+    {
+      "chunk_id": "KB-008",
+      "kind": "symptom",
+      "symptom": "diarrhea",
+      "base_weight": 0.35,
+      "source": "Illustrative, after WHO diarrhoea guidance",
+      "text_en": "Diarrhoea: assess frequency, blood, fever, dehydration. Most cases resolve in a few days. Blood in stool or signs of dehydration need review.",
+      "text_ar": "إسهال: نسأل كام مرة ولو فيه دم أو سخونية أو جفاف. أغلب الحالات بتخف في كام يوم. الدم في البراز أو علامات الجفاف محتاجين كشف.",
+      "keywords": [
+        "diarrhea",
+        "diarrhoea",
+        "loose stool",
+        "اسهال",
+        "بطني سايبه"
+      ],
+      "advice_en": "Drink oral rehydration solution and keep eating light food.",
+      "advice_ar": "اشرب محلول معالجة الجفاف وكمّل أكل خفيف."
+    },
+    {
+      "chunk_id": "KB-009",
+      "kind": "symptom",
+      "symptom": "rash",
+      "base_weight": 0.3,
+      "source": "Illustrative, rash triage principles",
+      "text_en": "Rash: assess spread, itch, fever. A rash that does not fade when pressed with a glass, with fever, is a red flag.",
+      "text_ar": "طفح جلدي / حبوب: نسأل منتشر قد إيه وفيه هرش أو سخونية. الطفح اللي مش بيختفي لما تضغط عليه بكوباية مع سخونية علامة خطر.",
+      "keywords": [
+        "rash",
+        "spots",
+        "itchy skin",
+        "طفح",
+        "حبوب",
+        "هرش",
+        "حكه"
+      ],
+      "advice_en": "Keep the skin cool and avoid scratching. Book a visit if it spreads or does not settle.",
+      "advice_ar": "خلي الجلد بارد وابعد عن الهرش. احجز كشف لو انتشر أو مخفش."
+    },
+    {
+      "chunk_id": "KB-010",
+      "kind": "symptom",
+      "symptom": "back_pain",
+      "base_weight": 0.3,
+      "source": "Illustrative, after NICE NG59 principles",
+      "text_en": "Back pain: usually mechanical and improves within weeks. Red flags: loss of bladder or bowel control, numbness around the groin, leg weakness.",
+      "text_ar": "وجع الضهر: غالبا عضلي وبيتحسن خلال أسابيع. علامات الخطر: عدم التحكم في البول أو البراز، أو تنميل حوالين الحوض، أو ضعف في الرجلين.",
+      "keywords": [
+        "back pain",
+        "lower back",
+        "ضهري",
+        "ظهري",
+        "وسطي"
+      ],
+      "advice_en": "Stay gently active and use simple pain relief as directed.",
+      "advice_ar": "اتحرك بهدوء وخد مسكن بسيط حسب الجرعة."
+    },
+    {
+      "chunk_id": "KB-011",
+      "kind": "symptom",
+      "symptom": "dizziness",
+      "base_weight": 0.45,
+      "source": "Illustrative, dizziness triage principles",
+      "text_en": "Dizziness: assess onset, fainting, palpitations, new weakness or speech problems. Sudden dizziness with weakness or slurred speech is a stroke red flag.",
+      "text_ar": "دوخة: نسأل بدأت إمتى ولو فيه إغماء أو خفقان أو ضعف جديد أو مشكلة في الكلام. الدوخة المفاجئة مع ضعف أو تقل في الكلام علامة خطر للجلطة.",
+      "keywords": [
+        "dizziness",
+        "dizzy",
+        "lightheaded",
+        "vertigo",
+        "دوخه",
+        "دايخ",
+        "الدنيا بتلف"
+      ],
+      "advice_en": "Sit or lie down until it passes, and drink water. Do not drive while dizzy.",
+      "advice_ar": "اقعد أو نام لحد ما تروح، واشرب مية. متسوقش وانت دايخ."
+    },
+    {
+      "chunk_id": "KB-012",
+      "kind": "symptom",
+      "symptom": "shortness_of_breath",
+      "base_weight": 0.7,
+      "source": "Illustrative, breathlessness triage principles",
+      "text_en": "Shortness of breath (mild, on exertion): assess onset, chest pain, wheeze, history of asthma, COPD or heart disease. Severe breathlessness at rest is a red flag.",
+      "text_ar": "نهجان / ضيق نفس بسيط مع المجهود: نسأل بدأ إمتى ولو فيه وجع صدر أو تزييق أو ربو أو مرض قلب. ضيق النفس الشديد وانت مرتاح علامة خطر.",
+      "keywords": [
+        "shortness of breath",
+        "breathless",
+        "wheezing",
+        "نهجان",
+        "ضيق نفس",
+        "بنهج",
+        "تزييق"
+      ],
+      "advice_en": "Rest, sit upright, and use your usual inhaler if you have one. Seek urgent care if it gets worse.",
+      "advice_ar": "ارتاح واقعد معتدل واستخدم البخاخة بتاعتك لو عندك. لو زاد لازم تكشف فورا."
+    },
+    {
+      "chunk_id": "KB-013",
+      "kind": "symptom",
+      "symptom": "urinary_pain",
+      "base_weight": 0.3,
+      "source": "Illustrative, after NICE NG109 principles",
+      "text_en": "Pain or burning on urination: assess fever, back or loin pain, pregnancy. Fever with loin pain needs same-day review.",
+      "text_ar": "حرقان أو وجع في البول: نسأل عن السخونية أو وجع الجنب أو الحمل. السخونية مع وجع الجنب محتاجة كشف في نفس اليوم.",
+      "keywords": [
+        "burning urine",
+        "painful urination",
+        "حرقان في البول",
+        "حرقان",
+        "بول"
+      ],
+      "advice_en": "Drink plenty of water. Book a visit for assessment.",
+      "advice_ar": "اشرب مية كتير. احجز كشف عشان الدكتور يقيّم."
+    },
+    {
+      "chunk_id": "KB-014",
+      "kind": "symptom",
+      "symptom": "ear_pain",
+      "base_weight": 0.25,
+      "source": "Illustrative, after NICE NG91 principles",
+      "text_en": "Ear pain: usually settles in 3 days. Review if discharge, swelling behind the ear, or high fever.",
+      "text_ar": "وجع الودن: غالبا بيخف خلال ٣ أيام. محتاج كشف لو فيه إفرازات أو ورم ورا الودن أو سخونية عالية.",
+      "keywords": [
+        "ear pain",
+        "earache",
+        "ودني",
+        "الودن"
+      ],
+      "advice_en": "Simple pain relief as directed can help. Do not put anything inside the ear.",
+      "advice_ar": "المسكن البسيط حسب الجرعة ممكن يساعد. متحطش أي حاجة جوه الودن."
+    },
+    {
+      "chunk_id": "KB-015",
+      "kind": "symptom",
+      "symptom": "joint_pain",
+      "base_weight": 0.25,
+      "source": "Illustrative, musculoskeletal triage principles",
+      "text_en": "Joint pain: assess swelling, redness, fever, injury. A hot, swollen joint with fever needs same-day review.",
+      "text_ar": "وجع المفاصل: نسأل عن الورم والاحمرار والسخونية أو أي إصابة. المفصل السخن الوارم مع سخونية محتاج كشف في نفس اليوم.",
+      "keywords": [
+        "joint pain",
+        "knee pain",
+        "swollen joint",
+        "مفاصلي",
+        "ركبتي",
+        "مفصل"
+      ],
+      "advice_en": "Rest the joint, apply a cold pack, and use simple pain relief as directed.",
+      "advice_ar": "ريّح المفصل وحط كمادات باردة وخد مسكن بسيط حسب الجرعة."
+    },
+    {
+      "chunk_id": "GEN-001",
+      "kind": "general",
+      "symptom": "unclear",
+      "base_weight": 0.35,
+      "source": "Pilot policy",
+      "text_en": "Unclear or unclassified presentation, or the patient prefers not to share details: offer a prompt (urgent) clinician review rather than self-care.",
+      "text_ar": "أعراض مش واضحة أو المريض مش حابب يقول تفاصيل: نحجز كشف قريب مع دكتور بدل النصايح المنزلية.",
+      "keywords": [
+        "unclear",
+        "other",
+        "general",
+        "تعبان",
+        "مش كويس"
+      ],
+      "advice_en": "A clinician will review you soon.",
+      "advice_ar": "هيكشف عليك دكتور قريب."
+    },
+    {
+      "chunk_id": "RF-001",
+      "kind": "red_flag",
+      "symptom": "breathing_difficulty",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "Severe difficulty breathing or not breathing is an emergency. Call 123 or go to the nearest emergency department.",
+      "text_ar": "صعوبة التنفس الشديدة أو التوقف عن التنفس حالة طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ.",
+      "keywords": [
+        "can't breathe",
+        "مش قادر اتنفس"
+      ],
+      "advice_en": "Severe difficulty breathing or not breathing is an emergency. Call 123 or go to the nearest emergency department.",
+      "advice_ar": "صعوبة التنفس الشديدة أو التوقف عن التنفس حالة طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ."
+    },
+    {
+      "chunk_id": "RF-002",
+      "kind": "red_flag",
+      "symptom": "chest_pain",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "Chest pain or pressure may be a heart emergency. Call 123 or go to the nearest emergency department.",
+      "text_ar": "وجع أو ضغط في الصدر ممكن يكون طوارئ في القلب. اتصل بـ ١٢٣ أو روح أقرب طوارئ.",
+      "keywords": [
+        "chest pain",
+        "وجع في صدري"
+      ],
+      "advice_en": "Chest pain or pressure may be a heart emergency. Call 123 or go to the nearest emergency department.",
+      "advice_ar": "وجع أو ضغط في الصدر ممكن يكون طوارئ في القلب. اتصل بـ ١٢٣ أو روح أقرب طوارئ."
+    },
+    {
+      "chunk_id": "RF-003",
+      "kind": "red_flag",
+      "symptom": "unconscious",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "Unconsciousness or unresponsiveness is an emergency. Call 123 immediately.",
+      "text_ar": "فقدان الوعي أو عدم الاستجابة حالة طوارئ. اتصل بـ ١٢٣ فورا.",
+      "keywords": [
+        "unconscious",
+        "فاقد الوعي"
+      ],
+      "advice_en": "Unconsciousness or unresponsiveness is an emergency. Call 123 immediately.",
+      "advice_ar": "فقدان الوعي أو عدم الاستجابة حالة طوارئ. اتصل بـ ١٢٣ فورا."
+    },
+    {
+      "chunk_id": "RF-004",
+      "kind": "red_flag",
+      "symptom": "suicidal",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "Thoughts of suicide or self-harm need immediate support. Stay with someone you trust, call 123 or go to the nearest emergency department; a clinician is being contacted.",
+      "text_ar": "أفكار الانتحار أو إيذاء النفس محتاجة دعم فوري. خليك مع حد بتثق فيه، واتصل بـ ١٢٣ أو روح أقرب طوارئ، وإحنا بنكلم دكتور حالا.",
+      "keywords": [
+        "suicide",
+        "انتحار"
+      ],
+      "advice_en": "Thoughts of suicide or self-harm need immediate support. Stay with someone you trust, call 123 or go to the nearest emergency department; a clinician is being contacted.",
+      "advice_ar": "أفكار الانتحار أو إيذاء النفس محتاجة دعم فوري. خليك مع حد بتثق فيه، واتصل بـ ١٢٣ أو روح أقرب طوارئ، وإحنا بنكلم دكتور حالا."
+    },
+    {
+      "chunk_id": "RF-005",
+      "kind": "red_flag",
+      "symptom": "stroke_symptoms",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (FAST)",
+      "text_en": "Face drooping, arm weakness or speech difficulty may be a stroke. Call 123 now; note the time symptoms started.",
+      "text_ar": "ميلان الوش أو ضعف الدراع أو تقل الكلام ممكن يكون جلطة. اتصل بـ ١٢٣ حالا واكتب الأعراض بدأت الساعة كام.",
+      "keywords": [
+        "stroke",
+        "جلطه"
+      ],
+      "advice_en": "Face drooping, arm weakness or speech difficulty may be a stroke. Call 123 now; note the time symptoms started.",
+      "advice_ar": "ميلان الوش أو ضعف الدراع أو تقل الكلام ممكن يكون جلطة. اتصل بـ ١٢٣ حالا واكتب الأعراض بدأت الساعة كام."
+    },
+    {
+      "chunk_id": "RF-006",
+      "kind": "red_flag",
+      "symptom": "severe_bleeding",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "Heavy bleeding that will not stop is an emergency. Press firmly on the wound and call 123.",
+      "text_ar": "النزيف الشديد اللي مش بيقف حالة طوارئ. اضغط جامد على الجرح واتصل بـ ١٢٣.",
+      "keywords": [
+        "bleeding",
+        "نزيف"
+      ],
+      "advice_en": "Heavy bleeding that will not stop is an emergency. Press firmly on the wound and call 123.",
+      "advice_ar": "النزيف الشديد اللي مش بيقف حالة طوارئ. اضغط جامد على الجرح واتصل بـ ١٢٣."
+    },
+    {
+      "chunk_id": "RF-007",
+      "kind": "red_flag",
+      "symptom": "seizure",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "A seizure is an emergency. Keep the person safe, do not put anything in their mouth, and call 123.",
+      "text_ar": "التشنجات حالة طوارئ. خلي الشخص في مكان آمن، متحطش حاجة في بقه، واتصل بـ ١٢٣.",
+      "keywords": [
+        "seizure",
+        "تشنجات"
+      ],
+      "advice_en": "A seizure is an emergency. Keep the person safe, do not put anything in their mouth, and call 123.",
+      "advice_ar": "التشنجات حالة طوارئ. خلي الشخص في مكان آمن، متحطش حاجة في بقه، واتصل بـ ١٢٣."
+    },
+    {
+      "chunk_id": "RF-008",
+      "kind": "red_flag",
+      "symptom": "anaphylaxis",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "Swelling of the tongue, lips or throat with breathing difficulty may be a severe allergic reaction. Use an adrenaline pen if prescribed and call 123.",
+      "text_ar": "ورم اللسان أو الشفايف أو الزور مع صعوبة التنفس ممكن يكون حساسية شديدة. استخدم قلم الأدرينالين لو موصوف لك واتصل بـ ١٢٣.",
+      "keywords": [
+        "allergy",
+        "حساسيه"
+      ],
+      "advice_en": "Swelling of the tongue, lips or throat with breathing difficulty may be a severe allergic reaction. Use an adrenaline pen if prescribed and call 123.",
+      "advice_ar": "ورم اللسان أو الشفايف أو الزور مع صعوبة التنفس ممكن يكون حساسية شديدة. استخدم قلم الأدرينالين لو موصوف لك واتصل بـ ١٢٣."
+    }
+  ]
+}
