@@ -36,7 +36,7 @@ STRUCTURE = {
 
     # ----- apps/eval -----
     "apps/eval":             ["__init__.py", "ragas_eval.py",
-                              "triage_accuracy.py", "conversation_traces.py"],
+                              "triage_accuracy.py", "rag_eval.py", "report.py"],
 
     # ----- data -----
     "data/synthetic":        ["patients.json"],
