@@ -1026,6 +1026,6 @@ flowchart LR
   reply already is the confirmation). Max 2 segments (UCS-2 70/67 for Arabic), location dropped first if
   too long; retry once; the outcome is stored in `SessionState.communication`.
 - **Security**: every Twilio webhook is checked with `RequestValidator`; no auth token = webhooks off.
-- **Not verified here**: real Twilio calls, Twilio's Arabic recognition quality, the Arabic `<Say>` voice name,
+- **Not verified here** (checklist in the README): live Gemini extraction (no API key in dev), real SMS delivery, real Twilio calls, Twilio's Arabic recognition quality, the Arabic `<Say>` voice name,
   Whisper on real audio and ElevenLabs output. These need the team's accounts; the tests cover our side of the
   contract with fakes and `scripts/simulate_call.py` replays a call end-to-end.

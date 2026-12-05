@@ -65,6 +65,20 @@ python scripts/simulate_call.py                    # type what the caller says (
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 
+### Not yet verified against real services
+
+The tests cover our side of every integration with fakes. These still need a real account / key and a manual check:
+
+| Item | Why unchecked | How to check |
+| --- | --- | --- |
+| Live Gemini symptom extraction | No `GOOGLE_API_KEY` in the dev environment | Add the key to `.env`, run `python -m apps.eval.triage_accuracy` and a few `/chat` conversations |
+| Real phone calls | Needs a Twilio account and number | Follow "Real phone calls (Twilio)" above and call the number |
+| Twilio recognition of Egyptian Arabic (`ar-EG`) | Needs real calls | Call with typical phrases; check `SpeechResult` / `Confidence` in the Twilio call log; tune `VOICE_MIN_CONFIDENCE` |
+| Arabic `<Say>` voice `Google.ar-XA-Wavenet-B` | Voice names vary by Twilio account | Twilio console → Voice → Text-to-speech; change `VOICE_NAME_AR` if needed |
+| Real SMS delivery to Egyptian numbers | Needs Twilio (sender ID rules apply in Egypt) | Book on chat with a real number and check it arrives within 2 segments |
+| Whisper on real call audio (`VOICE_ASR=whisper`) | Model download blocked here | `pip install '.[voice-local]'`, record a call, compare transcript |
+| ElevenLabs voice (`VOICE_TTS=elevenlabs`) | Needs an API key | Set `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` and `PUBLIC_BASE_URL`, listen on a call |
+
 ## Layout
 
 ```
