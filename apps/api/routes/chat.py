@@ -12,6 +12,7 @@ from apps.agents.session_store import InMemorySessionStore
 from apps.agents.shared.parsing import detect_language, parse_phone
 from apps.agents.shared.schemas import Band, Language, PatientRef, SessionState
 from apps.api.deps import get_orchestrator, get_session_store
+from apps.api.middleware.rate_limit import limit_chat
 
 router = APIRouter(tags=["chat"])
 
@@ -35,7 +36,7 @@ class ChatResponse(BaseModel):
     escalation: Optional[dict] = None     # page id + status once escalated
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(limit_chat)])
 async def chat(req: ChatRequest,
                orchestrator: Orchestrator = Depends(get_orchestrator),
                store: InMemorySessionStore = Depends(get_session_store)) -> ChatResponse:

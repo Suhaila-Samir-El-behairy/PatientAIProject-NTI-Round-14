@@ -11,18 +11,28 @@ services:
     volumes:
       - .:/app
     command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000 --reload
-    # Phase 0 needs no Postgres. Uncomment the service below (and add
-    # `depends_on: [postgres]` to api) when the data layer lands in Phase 2.
+    # Postgres + pgvector is the production data layer (docs section 7); the pilot
+    # keeps patients, calendar and sessions in memory with synthetic data.
 
-  # postgres:
-  #   image: pgvector/pgvector:pg16
-  #   environment:
-  #     POSTGRES_PASSWORD: dev
-  #     POSTGRES_DB: patient_ai
-  #   ports:
-  #     - "5432:5432"
-  #   volumes:
-  #     - pgdata:/var/lib/postgresql/data
+  # Monitoring (docs section 10): docker compose --profile observability up
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    profiles: ["observability"]
+    volumes:
+      - ./infra/prometheus:/etc/prometheus:ro
+    ports:
+      - "9090:9090"
+    depends_on: [api]
 
-# volumes:
-#   pgdata:
+  grafana:
+    image: grafana/grafana:11.2.0
+    profiles: ["observability"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]

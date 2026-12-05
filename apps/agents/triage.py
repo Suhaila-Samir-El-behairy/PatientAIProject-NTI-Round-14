@@ -34,6 +34,10 @@ BAND_TO_ACTION: dict[Band, NextAction] = {
     "red": "escalate_emergency",
 }
 UNCLEAR_DEFAULT_SCORE = 0.35   # cautious yellow for refused / unclear presentations
+# Degraded mode (keyword extractor instead of the LLM): severity is guessed, so no
+# self-care-only answers: green -> yellow (a routine visit). Raising yellow -> orange as
+# well was measured to send half of all patients to same-day slots (docs/evaluation-report.md).
+CAUTIOUS_FLOOR = {"green": 0.21}
 
 
 def _unique(items: list[str]) -> list[str]:
@@ -78,12 +82,32 @@ class TriageAgent(Agent):
     @property
     def extractor(self) -> Extractor:
         if self._extractor is None:   # built lazily so tests never need an API key
-            symptom_ids = sorted({
-                m["symptom"] for m in self.retriever.collection.get(
-                    where={"kind": "symptom"}, include=["metadatas"])["metadatas"]
-            })
-            self._extractor = LLMSymptomExtractor(symptom_ids, self.detector.red_flag_ids)
+            s = get_settings()
+            mode = s.symptom_extractor
+            if mode == "auto":
+                mode = "llm+fallback" if s.google_api_key else "keyword"
+            if mode == "keyword":
+                from apps.agents.keyword_extractor import KeywordSymptomExtractor
+                self._extractor = KeywordSymptomExtractor()
+            else:
+                symptom_ids = sorted({
+                    m["symptom"] for m in self.retriever.collection.get(
+                        where={"kind": "symptom"}, include=["metadatas"])["metadatas"]
+                })
+                llm = LLMSymptomExtractor(symptom_ids, self.detector.red_flag_ids)
+                if mode == "llm":
+                    self._extractor = llm
+                else:
+                    from apps.agents.keyword_extractor import FallbackExtractor, KeywordSymptomExtractor
+                    self._extractor = FallbackExtractor(llm, KeywordSymptomExtractor())
         return self._extractor
+
+    @property
+    def extractor_name(self) -> str:
+        ext = self._extractor
+        return getattr(ext, "last_used", None) or {
+            "KeywordSymptomExtractor": "keyword", "LLMSymptomExtractor": "llm"}.get(
+            type(ext).__name__, type(ext).__name__)
 
     # ------------------------------------------------------------------ #
     async def run(self, state: SessionState) -> SessionState:
@@ -95,7 +119,8 @@ class TriageAgent(Agent):
 
         loops = sum(1 for t in state.trace
                     if t.get("agent") == self.name and t.get("next_action") == "need_more_info")
-        out = self.assess(text, extracted, state.history, loops=loops)
+        out = self.assess(text, extracted, state.history, loops=loops,
+                          cautious=self.extractor_name == "keyword")
 
         state.triage = out
         state.current_step = "triage"
@@ -103,6 +128,7 @@ class TriageAgent(Agent):
             "agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
             "next_action": out.next_action, "band": out.band, "risk_score": out.risk_score,
             "red_flags": out.red_flags, "cited_chunks": out.cited_chunks,
+            "extractor": None if extracted == SymptomSet() and out.red_flags else self.extractor_name,
             "reason": out.reasoning_trace,
         })
         if out.next_action == "need_more_info":
@@ -112,7 +138,7 @@ class TriageAgent(Agent):
 
     # ------------------------------------------------------------------ #
     def assess(self, text: str, extracted: SymptomSet,
-               profile: HistoryOutput | None = None, loops: int = 0) -> TriageOutput:
+               profile: HistoryOutput | None = None, loops: int = 0, cautious: bool = False) -> TriageOutput:
         """Pure, deterministic given ``extracted``: the unit-testable core of triage."""
         guard = self.detector.scan(text)
 
@@ -140,6 +166,10 @@ class TriageAgent(Agent):
         age = profile.age if profile and profile.age is not None else extracted.age
         conditions = profile.conditions if profile else []
         result = score_risk(matched, age=age, conditions=conditions, pregnant=extracted.pregnant)
+        if cautious and matched and result.band in CAUTIOUS_FLOOR:
+            bumped = CAUTIOUS_FLOOR[result.band]
+            result.factors.append(f"degraded mode: {result.band} -> {score_to_band(bumped)} (keyword extraction)")
+            result.score, result.band = bumped, score_to_band(bumped)
         chunks = [c for _, c in sorted(matched, key=lambda m: -m[1].base_weight)]
         trace = "; ".join(result.factors)
         exhausted = loops >= self.max_clarify_loops

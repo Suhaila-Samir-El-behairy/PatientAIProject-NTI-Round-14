@@ -447,6 +447,24 @@
       "advice_en": "Swelling of the tongue, lips or throat with breathing difficulty may be a severe allergic reaction. Use an adrenaline pen if prescribed and call 123.",
       "advice_ar": "ورم اللسان أو الشفايف أو الزور مع صعوبة التنفس ممكن يكون حساسية شديدة. استخدم قلم الأدرينالين لو موصوف لك واتصل بـ ١٢٣.",
       "specialty": "emergency"
+    },
+    {
+      "chunk_id": "RF-009",
+      "kind": "red_flag",
+      "symptom": "poisoning_overdose",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy",
+      "text_en": "Poisoning or an overdose is an emergency. Call 123 now and keep the packet or bottle to show the doctors.",
+      "text_ar": "التسمم أو الجرعة الزيادة حالة طوارئ. اتصل بـ ١٢٣ حالا وخلي العلبة أو الإزازة معاك عشان توريها للدكاترة.",
+      "keywords": [
+        "overdose",
+        "poison",
+        "تسمم",
+        "جرعه زياده"
+      ],
+      "advice_en": "Poisoning or an overdose is an emergency. Call 123 now and keep the packet or bottle to show the doctors.",
+      "advice_ar": "التسمم أو الجرعة الزيادة حالة طوارئ. اتصل بـ ١٢٣ حالا وخلي العلبة أو الإزازة معاك عشان توريها للدكاترة.",
+      "specialty": "emergency"
     }
   ]
 }

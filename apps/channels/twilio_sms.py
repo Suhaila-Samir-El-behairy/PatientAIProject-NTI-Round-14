@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 from twilio.twiml.messaging_response import MessagingResponse
 
 from apps.agents.shared.config import get_settings
-from apps.agents.shared.parsing import parse_phone
+from apps.agents.shared.parsing import detect_language, parse_phone
 from apps.agents.shared.schemas import PatientRef, SessionState
 
 if TYPE_CHECKING:   # runtime import would be circular (orchestrator -> communication -> here)
@@ -88,9 +88,10 @@ class SmsChannel:
             if state is None or state.end_session:
                 session_id = f"sms-{message_sid}"
                 state = SessionState(session_id=session_id, channel="sms",
-                                     patient=PatientRef(phone=phone, language="ar-EG"))
-                if body and all(ord(c) < 128 for c in body):
-                    state.patient.language = "en"
+                                     patient=PatientRef(phone=phone, language="ar-EG",
+                                                        phone_verified=phone is not None))
+                if body:
+                    state.patient.language = detect_language(body)
                 self.store.set_alias(key, session_id)
             state, replies = await self.orchestrator.handle(state, body or "")
             self.store.save(state)

@@ -1,0 +1,37 @@
+groups:
+  - name: patientai
+    rules:
+      - alert: PageUnacknowledged
+        expr: increase(patientai_pages_unacknowledged_total[5m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "A page went unacknowledged by the whole on-call chain"
+          runbook: "docs/runbook.md#page-unacknowledged"
+      - alert: ChatLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(patientai_turn_seconds_bucket[5m])) by (le)) > 3
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 turn latency above the 3 s budget"
+          runbook: "docs/runbook.md#latency-above-budget"
+      - alert: LLMDegradedMode
+        expr: sum(rate(patientai_triage_total{extractor="keyword"}[10m])) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Triage is running on the keyword fallback (LLM unavailable)"
+          runbook: "docs/runbook.md#llm-unavailable"
+      - alert: TurnErrors
+        expr: sum(rate(patientai_turn_errors_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Patient turns are failing"
+          runbook: "docs/runbook.md#errors"
+      - alert: SmsFailing
+        expr: sum(rate(patientai_sms_total{result="failed"}[15m])) > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Outbound SMS (confirmations / codes) failing"
+          runbook: "docs/runbook.md#sms-failing"

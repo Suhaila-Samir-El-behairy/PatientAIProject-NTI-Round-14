@@ -63,6 +63,7 @@ class MockCalendar:
         self.clock = clock or system_clock(str(self.tz))
         self._appointments: dict[str, Appointment] = {}
         self._booked_slots: set[str] = set()
+        self._holds: dict[str, tuple[str, datetime]] = {}   # slot_id -> (holder, expires_at)
         self._lock = Lock()
 
     @classmethod
@@ -86,9 +87,30 @@ class MockCalendar:
                 cur = slot_end
         return slots
 
+    def _held_by_other(self, slot_id: str, holder: str | None) -> bool:
+        hold = self._holds.get(slot_id)
+        return hold is not None and hold[0] != holder and hold[1] > self.clock()
+
+    def hold(self, slot_ids: list[str], holder: str, minutes: float = 5) -> None:
+        """Keep proposed slots for one session for a few minutes, so patients chatting at the
+        same time are offered different slots instead of racing for the same three."""
+        until = self.clock() + timedelta(minutes=minutes)
+        with self._lock:
+            for k in [k for k, (h, exp) in self._holds.items() if h == holder or exp <= self.clock()]:
+                del self._holds[k]
+            for sid in slot_ids:
+                if not self._held_by_other(sid, holder):
+                    self._holds[sid] = (holder, until)
+
+    def release(self, holder: str) -> None:
+        with self._lock:
+            for k in [k for k, (h, _) in self._holds.items() if h == holder]:
+                del self._holds[k]
+
     def find_slots(self, specialty: str, window_start: datetime, window_end: datetime,
-                   limit: int = 3) -> list[Slot]:
-        """Free slots for ``specialty`` starting inside the window, earliest first."""
+                   limit: int = 3, holder: str | None = None) -> list[Slot]:
+        """Free slots for ``specialty`` starting inside the window, earliest first.
+        Slots held for another session (``hold``) are skipped."""
         found: list[Slot] = []
         day = window_start.astimezone(self.tz).date()
         last_day = window_end.astimezone(self.tz).date()
@@ -98,7 +120,8 @@ class MockCalendar:
                     continue
                 found.extend(s for s in self._slots_for_day(doc, day)
                              if window_start <= s.start <= window_end
-                             and s.slot_id not in self._booked_slots)
+                             and s.slot_id not in self._booked_slots
+                             and not self._held_by_other(s.slot_id, holder))
             day += timedelta(days=1)
         found.sort(key=lambda s: (s.start, s.doctor_id))
         # Spread options across doctors / times instead of 3 back-to-back slots of one doctor.
@@ -119,9 +142,11 @@ class MockCalendar:
         start = datetime.strptime(stamp, "%Y%m%d%H%M").replace(tzinfo=self.tz)
         return next((s for s in self._slots_for_day(doc, start.date()) if s.slot_id == slot_id), None)
 
-    def book_slot(self, patient_id: str, slot_id: str) -> Appointment:
-        """Idempotent on (patient_id, slot_id)."""
+    def book_slot(self, patient_id: str, slot_id: str, holder: str | None = None) -> Appointment:
+        """Idempotent on (patient_id, slot_id). A slot held for another session is unavailable."""
         with self._lock:
+            if self._held_by_other(slot_id, holder):
+                raise SlotUnavailableError(slot_id)
             for appt in self._appointments.values():
                 if appt.slot.slot_id == slot_id and appt.status == "booked":
                     if appt.patient_id == patient_id:
@@ -133,6 +158,8 @@ class MockCalendar:
             appt = Appointment(f"A{len(self._appointments) + 1:05d}", patient_id, slot)
             self._appointments[appt.appointment_id] = appt
             self._booked_slots.add(slot_id)
+            for k in [k for k, (h, _) in self._holds.items() if h == holder] if holder else []:
+                del self._holds[k]           # the other proposed slots go back to the pool
             return appt
 
     def cancel_slot(self, appointment_id: str) -> bool:

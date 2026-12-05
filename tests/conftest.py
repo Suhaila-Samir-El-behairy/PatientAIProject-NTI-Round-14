@@ -121,6 +121,22 @@ def pager(repo, clock):
     return MockPager(roster["contacts"], roster["escalation_chains"], repo.audit, clock)
 
 
+STAFF_KEY = "test-staff-key"
+STAFF_HEADERS = {"X-Staff-Key": STAFF_KEY}
+
+
+@pytest.fixture(autouse=True)
+def _hardening_defaults(monkeypatch):
+    """Staff API on with a test key; chat rate limit off unless a test turns it on."""
+    from apps.agents.shared.config import get_settings
+    from apps.api.middleware.rate_limit import chat_limiter
+    monkeypatch.setattr(get_settings(), "staff_api_key", STAFF_KEY)
+    monkeypatch.setattr(get_settings(), "rate_limit_per_minute", 0)
+    chat_limiter.reset()
+    yield
+    chat_limiter.reset()
+
+
 @pytest.fixture
 def sms_outbox():
     return OutboxSmsSender()
@@ -128,11 +144,13 @@ def sms_outbox():
 
 @pytest.fixture
 def make_orchestrator(repo, retriever, detector, episode_index, calendar, pager, store, sms_outbox):
-    def _make(*extracted: SymptomSet, sla_seconds: float = 0.05) -> Orchestrator:
-        triage = TriageAgent(retriever, ScriptedExtractor(*extracted), detector, max_clarify_loops=3)
+    def _make(*extracted: SymptomSet, sla_seconds: float = 0.05, verify_phone: bool = False,
+              extractor=None) -> Orchestrator:
+        triage = TriageAgent(retriever, extractor or ScriptedExtractor(*extracted), detector, max_clarify_loops=3)
         escalation = EscalationAgent(pager, sla_seconds, on_update=store.update_escalation)
         return Orchestrator(repo, HistoryAgent(repo, episode_index), triage,
                             SchedulingAgent(calendar), escalation, detector,
                             hospital_name="Test Hospital",
-                            communication=CommunicationAgent(sms_outbox, "Test Hospital", tz=calendar.tz))
+                            communication=CommunicationAgent(sms_outbox, "Test Hospital", tz=calendar.tz),
+                            verify_phone=verify_phone)
     return _make

@@ -35,6 +35,7 @@ class ProtocolRetriever:
         self.top_k = top_k
         self.top_n = top_n
         self.min_score = min_score
+        self._lexicon = None
 
     def get_by_symptom(self, symptom: str) -> Chunk | None:
         """Exact lookup by canonical symptom / red-flag id (deterministic)."""
@@ -50,7 +51,23 @@ class ProtocolRetriever:
         return _to_chunk(res["ids"][0], res["documents"][0], res["metadatas"][0])
 
     def search(self, query: str, kind: str | None = "symptom") -> list[Chunk]:
-        """Semantic search; returns up to top_n chunks with similarity >= min_score."""
+        """Hybrid search: KB keyword matches first (exact, any dialect spelling the KB lists),
+        then semantic matches with similarity >= min_score; up to top_n chunks."""
+        lexical = self._lexical(query) if kind in (None, "symptom") else []
+        semantic = self._semantic(query, kind)
+        seen = {c.chunk_id for c in lexical}
+        merged = lexical + [c for c in semantic if c.chunk_id not in seen]
+        return merged[: self.top_n]
+
+    def _lexical(self, query: str) -> list[Chunk]:
+        if self._lexicon is None:
+            from apps.agents.keyword_extractor import KeywordSymptomExtractor
+            self._lexicon = KeywordSymptomExtractor()
+        names = [s.name for s in self._lexicon.extract(query).symptoms]
+        chunks = [self.get_by_symptom(n) for n in names]
+        return [c.model_copy(update={"score": 1.0}) for c in chunks if c]
+
+    def _semantic(self, query: str, kind: str | None) -> list[Chunk]:
         res = self.collection.query(
             query_embeddings=[self.embedder.embed_query(query)],
             n_results=self.top_k,

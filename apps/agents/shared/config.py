@@ -50,6 +50,19 @@ class Settings(BaseSettings):
     elevenlabs_model: str = "eleven_multilingual_v2"
     oncall_bridge_number: str = ""         # E.164; if set, emergency calls are bridged to it
 
+    # Phase 5: hardening
+    # A phone number typed in chat opens a patient file only after an SMS one-time code.
+    chat_phone_verification: bool = True
+    otp_ttl_minutes: int = 5
+    otp_max_tries: int = 3
+    staff_api_key: str = ""                # X-Staff-Key for /pages, /sessions, /admin; empty = staff API off
+    rate_limit_per_minute: int = 30        # /chat requests per client IP; 0 = off
+    session_idle_minutes: int = 30         # idle sessions are closed (end_reason=timeout), then purged
+    log_format: str = "json"               # "json" | "text"
+    # Symptom extraction: "auto" = Gemini when GOOGLE_API_KEY is set, else keyword fallback;
+    # "llm" = Gemini only; "keyword" = offline keyword matcher (demo / degraded mode)
+    symptom_extractor: str = "auto"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

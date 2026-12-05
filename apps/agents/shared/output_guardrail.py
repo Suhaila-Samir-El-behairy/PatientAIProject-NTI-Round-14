@@ -4,6 +4,9 @@ Blocks:
   1. Diagnosis language: a diagnostic phrase ("you have", "عندك", "التشخيص"...) and a
      disease term in the same sentence. ("This is not a diagnosis." passes.)
   2. Clinical triage advice without a cited knowledge-base chunk.
+  3. Prescribing: an explicit dose ("500 mg", "2 tablets") or a prescription-only
+     medicine (antibiotics, steroids, opioids...). Over-the-counter advice from the
+     KB ("paracetamol as directed on the pack") is allowed.
 Blocked messages are replaced with a safe fallback and recorded in the trace.
 
 Phase 1-3 text comes from fixed templates, so this is a safety net that becomes
@@ -32,11 +35,18 @@ DISEASE_TERMS = {
     "ar": ["جلطه", "ذبحه", "التهاب", "عدوي", "سرطان", "ورم", "سكر", "كورونا", "انفلونزا", "صداع نصفي",
            "حصوه", "قرحه", "نزله معويه", "تسمم", "كسر", "فيروس", "ميكروب", "الزايده"],
 }
+PRESCRIPTION_TERMS = ["antibiotic", "antibiotics", "amoxicillin", "augmentin", "azithromycin", "ciprofloxacin",
+                      "cortisone", "prednisolone", "dexamethasone", "tramadol", "codeine", "morphine",
+                      "diazepam", "xanax", "insulin dose", "مضاد حيوي", "مضادات حيويه", "اوجمنتين", "كورتيزون",
+                      "ترامادول", "كودايين", "زيثروماكس"]
+_DOSE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:mg|mcg|ml|g\b|مجم|ملجم|ملي|مل\b|tablets?|pills?|capsules?|حبايه|حبايات|قرص|اقراص|برشام)")
+
 SAFE_FALLBACK = {
     "en": "I can't give a diagnosis, but a clinician can assess you. If you feel worse, call 123.",
     "ar": "مقدرش أدي تشخيص، بس الدكتور يقدر يكشف عليك. لو حسيت إنك أسوأ اتصل بـ ١٢٣.",
 }
 _SENTENCES = re.compile(r"[.!?؟\n]+")
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
 
 def _compile(words: list[str]) -> re.Pattern:
@@ -46,6 +56,7 @@ def _compile(words: list[str]) -> re.Pattern:
 
 _PHRASES = _compile(DIAGNOSTIC_PHRASES["en"] + DIAGNOSTIC_PHRASES["ar"])
 _TERMS = _compile(DISEASE_TERMS["en"] + DISEASE_TERMS["ar"])
+_RX = _compile(PRESCRIPTION_TERMS)
 
 
 @dataclass
@@ -60,6 +71,10 @@ def check_text(text: str) -> Verdict:
         phrase, term = _PHRASES.search(sentence), _TERMS.search(sentence)
         if phrase and term:
             reasons.append(f"diagnosis language: '{phrase.group(0)}' + '{term.group(0)}'")
+        if m := _RX.search(sentence):
+            reasons.append(f"prescription-only medicine: '{m.group(0)}'")
+        if m := _DOSE.search(sentence.translate(_DIGITS)):
+            reasons.append(f"explicit dose: '{m.group(0)}'")
     return Verdict(ok=not reasons, reasons=reasons)
 
 

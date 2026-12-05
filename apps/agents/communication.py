@@ -23,6 +23,10 @@ SMS_TEMPLATES = {
         "en": "{hospital}: appointment {when}, {location}. Ref {ref}. Arrive 15 min early.",
         "ar": "{hospital}: ميعادك {when}، {location}. رقم الحجز {ref}.",
     },
+    "otp": {
+        "en": "{hospital} code: {code}. Valid {minutes} min. Never share it.",
+        "ar": "كود {hospital}: {code}. صالح {minutes} دقايق. متديهوش لحد.",
+    },
 }
 
 
@@ -48,6 +52,19 @@ class CommunicationAgent(Agent):
                 hospital=self.hospital_name, when=prompts.format_when(start, lang),
                 location="", ref=s.appointment_id).replace(", ,", ",").replace("، ،", "،")
         return body
+
+    async def send_otp(self, state: SessionState, code: str, ttl_minutes: int) -> bool:
+        """One-time code for phone verification (chat). The code itself is never logged."""
+        lang = "en" if state.patient.language == "en" else "ar"
+        body = SMS_TEMPLATES["otp"][lang].format(hospital=self.hospital_name, code=code, minutes=ttl_minutes)
+        try:
+            sid = await self.sender.send(to_e164(state.patient.phone), body)
+            ok, err = True, None
+        except Exception as exc:
+            sid, ok, err = None, False, f"{type(exc).__name__}: {exc}"
+        state.trace.append({"agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
+                            "decision": "otp_sent" if ok else "otp_failed", "message_id": sid, "error": err})
+        return ok
 
     async def run(self, state: SessionState) -> SessionState:
         """Send whatever the session needs: today, the booking confirmation."""

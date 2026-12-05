@@ -105,7 +105,8 @@ class VoiceChannel:
             state = self.store.get(session_id)
             if state is None:            # (a Twilio retry of the same call re-uses the session)
                 state = SessionState(session_id=session_id, channel="voice",
-                                     patient=PatientRef(phone=parse_phone(from_number or ""), language="ar-EG"))
+                                     patient=PatientRef(phone=parse_phone(from_number or ""), language="ar-EG",
+                                                        phone_verified=True))   # caller ID
                 self.store.set_alias(f"call:{call_sid}", session_id)
             text = VOICE_MESSAGES["greeting"][_lang(state)].format(hospital=self.hospital_name)
             state.messages.append(Message(role="assistant", content=text, agent="voice"))

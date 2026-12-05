@@ -37,12 +37,31 @@ def parse_consent(text: str) -> Literal["yes", "no", "unclear"]:
     return "unclear"
 
 
+_FRANCO_DIGIT_WORD = re.compile(r"\b[a-z]*[a-z][2357][a-z]+\b|\b[2357][a-z]{2,}\b|\b[a-z]{2,}[2357]\b")
+_FRANCO_WORDS = {"msh", "mesh", "mish", "ana", "enta", "enty", "ezay", "keda", "awi", "gamed", "abouya",
+                 "ommy", "ebny", "benty", "3ayez", "3ayza", "embare7", "delwa2ty", "fe", "3andy", "3ando",
+                 "w", "ya", "el", "men", "mn", "bas", "aywa", "la2", "tamam", "shwaya"}
+
+
+def is_franco(text: str) -> bool:
+    """Egyptian Arabic written in Latin letters + digits (Arabizi), e.g. "msh 2ader atnafas"."""
+    low = text.lower()
+    words = re.findall(r"[a-z0-9']+", low)
+    if not words:
+        return False
+    digit_words = len(_FRANCO_DIGIT_WORD.findall(low))
+    franco_words = sum(w in _FRANCO_WORDS for w in words)
+    return digit_words >= 1 or franco_words >= max(2, len(words) // 3)
+
+
 def detect_language(text: str) -> Literal["ar-EG", "en"]:
     letters = [c for c in text if c.isalpha()]
     if not letters:
         return "ar-EG"
     arabic = sum(1 for c in letters if _ARABIC_LETTER.match(c))
-    return "ar-EG" if arabic / len(letters) >= 0.3 else "en"
+    if arabic / len(letters) >= 0.3 or is_franco(text):
+        return "ar-EG"
+    return "en"
 
 
 _ORDINALS = [

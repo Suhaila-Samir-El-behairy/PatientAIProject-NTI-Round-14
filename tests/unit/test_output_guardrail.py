@@ -38,7 +38,7 @@ def test_every_template_with_every_kb_advice_passes(kb):
     for key, langs in prompts.ORCHESTRATOR_MESSAGES.items():
         for lang, tpl in langs.items():
             text = tpl.format(name="", phone="", minutes=15, hospital="H", options="1. x", doctor="d",
-                              specialty="s", when="w", location="l", appointment_id="A1")
+                              specialty="s", when="w", location="l", appointment_id="A1", masked="010*****001")
             assert check_text(text).ok, (key, lang)
 
 

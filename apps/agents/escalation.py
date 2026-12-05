@@ -130,4 +130,5 @@ class EscalationAgent(Agent):
             "handoff_human": "Reception call-back.",
         }[reason]
         return (f"S: {who}; {situation} | B: {background} | A: {assessment} | "
-                f"R: {recommendation} | phone={p.phone or 'unknown'} | lang={p.language}")
+                f"R: {recommendation} | phone={p.phone or 'unknown'}"
+                f"{'' if p.phone_verified or not p.phone else ' (unverified)'} | lang={p.language}")

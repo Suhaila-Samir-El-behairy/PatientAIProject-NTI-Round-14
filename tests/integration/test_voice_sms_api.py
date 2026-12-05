@@ -13,6 +13,7 @@ from apps.api.main import app
 from apps.channels.asr_tts import AudioCache, Transcript
 from apps.channels.twilio_sms import SmsChannel
 from apps.channels.twilio_voice import VoiceChannel
+from tests.conftest import STAFF_HEADERS
 
 TOKEN = "test-auth-token"
 
@@ -44,7 +45,7 @@ def twilio_app(make_orchestrator, store, pager, settings):
             get_voice_channel: lambda: voice, get_sms_channel: lambda: SmsChannel(orch, store),
             get_audio_cache: lambda: cache,
         })
-        client = TestClient(app)
+        client = TestClient(app, headers=STAFF_HEADERS)
         client.__enter__()
         clients.append(client)
         return client

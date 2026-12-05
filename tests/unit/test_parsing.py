@@ -35,3 +35,19 @@ def test_parse_consent(text, answer):
 ])
 def test_detect_language(text, lang):
     assert detect_language(text) == lang
+
+
+# Phase 5: Franco-Arabic (Arabizi) is Egyptian Arabic, reply in Arabic
+import pytest as _pytest  # noqa: E402
+
+from apps.agents.shared.parsing import detect_language as _detect  # noqa: E402
+
+
+@_pytest.mark.parametrize("text,lang", [
+    ("abouya oghma 3aleh w msh beyrod", "ar-EG"), ("msh 2ader atnafas", "ar-EG"),
+    ("3andy sokhoneya men embare7", "ar-EG"), ("ana ta3ban shwaya", "ar-EG"),
+    ("I have a headache since this morning", "en"), ("my 2 kids have fever", "en"),
+    ("I am 25 and pregnant", "en"), ("Room 3B, see you at 10", "en"), ("ok", "en"),
+])
+def test_detect_language_franco(text, lang):
+    assert _detect(text) == lang

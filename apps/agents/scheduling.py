@@ -19,6 +19,8 @@ WINDOW_HOURS = {"schedule_routine": 72, "schedule_urgent": 24}
 FALLBACK_SPECIALTY = "general_practice"
 
 
+HOLD_MINUTES = 5          # proposed slots are kept for the patient while they choose
+
 class SchedulingAgent(Agent):
     name = "scheduling"
     description = "Finds and books appointment slots inside the triage band's time window."
@@ -60,13 +62,15 @@ class SchedulingAgent(Agent):
             self._trace(state, "existing_appointment", appointment_id=existing.appointment_id)
             return out
 
-        slots = self.calendar.find_slots(specialty, now + self.lead, window_end)
+        sid = state.session_id
+        slots = self.calendar.find_slots(specialty, now + self.lead, window_end, holder=sid)
         used = specialty
         if not slots and specialty not in (FALLBACK_SPECIALTY, "pediatrics"):
-            slots = self.calendar.find_slots(FALLBACK_SPECIALTY, now + self.lead, window_end)
+            slots = self.calendar.find_slots(FALLBACK_SPECIALTY, now + self.lead, window_end, holder=sid)
             used = FALLBACK_SPECIALTY
 
         if slots:
+            self.calendar.hold([s.slot_id for s in slots], sid, HOLD_MINUTES)
             out = SchedulingOutput(
                 status="options_proposed", specialty=used,
                 proposed_slots=[s.as_dict() for s in slots],
@@ -85,7 +89,7 @@ class SchedulingAgent(Agent):
         """Book proposed option ``index``. Raises SlotUnavailableError if it was taken meanwhile."""
         current = state.scheduling
         slot_id = current.proposed_slots[index]["slot_id"]
-        appt = self.calendar.book_slot(state.patient.patient_id, slot_id)
+        appt = self.calendar.book_slot(state.patient.patient_id, slot_id, holder=state.session_id)
         out = self._booked_output(appt, reasoning=f"patient chose option {index + 1}")
         out.proposed_slots = current.proposed_slots
         self._trace(state, "booked", appointment_id=appt.appointment_id, slot_id=slot_id)

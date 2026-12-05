@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from apps.agents.shared.schemas import Symptom, SymptomSet
 from apps.api.deps import get_orchestrator, get_pager, get_session_store
 from apps.api.main import app
-from tests.conftest import CAIRO
+from tests.conftest import CAIRO, STAFF_HEADERS
 
 
 def ss(*symptoms, **kw):
@@ -24,12 +24,12 @@ def ss(*symptoms, **kw):
 def chat_app(make_orchestrator, store, pager):
     clients = []
 
-    def _make(*extracted, sla_seconds=5.0):
-        orch = make_orchestrator(*extracted, sla_seconds=sla_seconds)
+    def _make(*extracted, sla_seconds=5.0, verify_phone=False):
+        orch = make_orchestrator(*extracted, sla_seconds=sla_seconds, verify_phone=verify_phone)
         app.dependency_overrides[get_orchestrator] = lambda: orch
         app.dependency_overrides[get_session_store] = lambda: store
         app.dependency_overrides[get_pager] = lambda: pager
-        client = TestClient(app)
+        client = TestClient(app, headers=STAFF_HEADERS)
         client.__enter__()          # one event loop for the whole journey (watchdogs live in it)
         clients.append(client)
         return client
@@ -154,3 +154,29 @@ def test_handoff_with_known_phone_queues_callback(chat_app):
     r = c.say("I want to talk to a human")
     assert r["escalation"]["reason"] == "handoff_human" and r["escalation"]["status"] == "queued"
     assert any("call you back on 01200000003 within about 15 minutes" in x for x in r["replies"])
+
+
+def test_returning_patient_verified_by_sms_code(chat_app, sms_outbox):
+    """Phase 5: a phone typed in chat opens the file only after the SMS one-time code."""
+    import re
+    client = chat_app(ss(("fever", 6, 48), ("cough", 4, 48)), verify_phone=True)
+    c = Conversation(client, language="en")
+    r = c.say("I have fever and cough, my number is 01200000003")
+    assert r["awaiting"] == "otp" and not any("Sara" in x for x in r["replies"])
+    code = re.search(r"\b(\d{6})\b", sms_outbox.messages[-1]["body"]).group(1)
+    r = c.say(code)
+    assert r["replies"][0] == "Welcome back, Sara." and r["awaiting"] == "slot"
+    r = c.say("2")
+    assert r["appointment"] and r["end_session"]
+    assert sms_outbox.messages[-1]["to"] == "+201200000003" and r["appointment"]["appointment_id"] in \
+        sms_outbox.messages[-1]["body"]                     # booking confirmation SMS after the code
+
+
+def test_consent_refused_ends_without_clinical_processing(chat_app, store):
+    c = Conversation(chat_app(ss(("headache", 4, 5))))
+    c.say("عندي صداع")
+    c.say("01100000002")
+    r = c.say("لا مش موافق")
+    assert r["end_session"] and r["band"] is None and r["appointment"] is None
+    state = store.get(c.sid)
+    assert state.end_reason == "consent_denied" and state.history is None and state.triage is None

@@ -109,3 +109,48 @@ def test_unidentified_patient_not_booked(calendar):
 ])
 def test_parse_choice(text, n, expected):
     assert parse_choice(text, n) == expected
+
+
+# --------------------------------------------------------------------------- #
+# Phase 5: holds, so concurrent patients get different options
+# --------------------------------------------------------------------------- #
+def _window(calendar):
+    from datetime import timedelta
+    now = calendar.clock()
+    return now, now + timedelta(hours=72)
+
+
+def test_held_slots_are_not_offered_to_others(calendar):
+    start, end = _window(calendar)
+    first = calendar.find_slots("general_practice", start, end, holder="s1")
+    calendar.hold([s.slot_id for s in first], "s1")
+    second = calendar.find_slots("general_practice", start, end, holder="s2")
+    assert not {s.slot_id for s in first} & {s.slot_id for s in second}
+    assert calendar.find_slots("general_practice", start, end, holder="s1") == first   # own holds visible
+
+
+def test_held_slot_cannot_be_booked_by_another_session(calendar):
+    import pytest as _pytest
+    from apps.agents.shared.calendar import SlotUnavailableError
+    start, end = _window(calendar)
+    slot = calendar.find_slots("general_practice", start, end, holder="s1")[0]
+    calendar.hold([slot.slot_id], "s1")
+    with _pytest.raises(SlotUnavailableError):
+        calendar.book_slot("P9", slot.slot_id, holder="s2")
+    assert calendar.book_slot("P1", slot.slot_id, holder="s1").slot.slot_id == slot.slot_id
+
+
+def test_holds_expire_and_release(calendar, clock):
+    from datetime import timedelta
+    start, end = _window(calendar)
+    slots = calendar.find_slots("general_practice", start, end, holder="s1")
+    calendar.hold([slots[0].slot_id], "s1", minutes=5)
+    assert slots[0].slot_id not in {s.slot_id for s in calendar.find_slots("general_practice", start, end,
+                                                                             holder="s2")}
+    clock.now = clock.now + timedelta(minutes=6)            # hold expired
+    assert slots[0].slot_id in {s.slot_id for s in calendar.find_slots("general_practice", start, end,
+                                                                         holder="s2")}
+    calendar.hold([slots[0].slot_id], "s1")
+    calendar.release("s1")                                  # released explicitly
+    assert slots[0].slot_id in {s.slot_id for s in calendar.find_slots("general_practice", start, end,
+                                                                         holder="s2")}

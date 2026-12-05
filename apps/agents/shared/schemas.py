@@ -67,6 +67,7 @@ class PatientRef(BaseModel):
     language: Language = "ar-EG"
     consent_granted: bool = False
     consent_scope: list[str] = []        # ["clinical", "scheduling", ...]
+    phone_verified: bool = False         # caller ID (voice/SMS) or SMS one-time code (chat)
 
 
 # --------------------------------------------------------------------------- #
@@ -232,7 +233,8 @@ class SessionState(BaseModel):
     current_step: Step = "intake"
     next_agent: Optional[str] = None
     end_session: bool = False
-    pending_question: Optional[Literal["phone", "consent", "triage", "slot"]] = None  # awaiting the user
+    pending_question: Optional[Literal["phone", "otp", "consent", "triage", "slot"]] = None  # awaiting the user
+    otp: Optional[dict] = None           # {"hash", "expires_at"} while a chat phone is being verified
     retries: dict[str, int] = {}         # re-asks per question, e.g. {"consent": 1}
     end_reason: Optional[str] = None
 

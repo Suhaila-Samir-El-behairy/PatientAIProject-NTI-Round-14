@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections import defaultdict
+from datetime import datetime, timezone
 
 from apps.agents.shared.schemas import EscalationOutput, SessionState
 
@@ -13,6 +15,7 @@ class InMemorySessionStore:
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._escalations: dict[str, EscalationOutput] = {}   # latest watchdog update per session
         self._aliases: dict[str, str] = {}   # channel key (e.g. "sms:010...", "call:CA...") -> session_id
+        self._touched: dict[str, float] = {}  # session_id -> monotonic time of last save
 
     def get_alias(self, key: str) -> str | None:
         return self._aliases.get(key)
@@ -33,10 +36,51 @@ class InMemorySessionStore:
     def save(self, state: SessionState) -> None:
         self._merge_escalation(state)
         self._sessions[state.session_id] = state
+        self._touched[state.session_id] = time.monotonic()
+
+    def __len__(self) -> int:
+        return len(self._sessions)
+
+    def sessions(self) -> list[SessionState]:
+        return list(self._sessions.values())
+
+    def expire_idle(self, idle_seconds: float, purge_seconds: float, now: float | None = None) -> dict:
+        """No orphan sessions: close sessions idle for ``idle_seconds`` (end_reason=timeout),
+        and delete sessions untouched for ``purge_seconds`` (data minimisation).
+        Sessions with an escalation still open are kept until it resolves."""
+        now = time.monotonic() if now is None else now
+        closed, purged = [], []
+        for sid, state in list(self._sessions.items()):
+            idle = now - self._touched.get(sid, now)
+            if self._locks[sid].locked():
+                continue
+            esc_open = state.escalation is not None and state.escalation.status == "open"
+            if idle >= purge_seconds and not esc_open:
+                del self._sessions[sid]
+                self._touched.pop(sid, None)
+                self._escalations.pop(sid, None)
+                self._locks.pop(sid, None)
+                for k in [k for k, v in self._aliases.items() if v == sid]:
+                    del self._aliases[k]
+                purged.append(sid)
+            elif idle >= idle_seconds and not state.end_session:
+                state.end_session, state.end_reason, state.pending_question = True, "timeout", None
+                state.trace.append({"agent": "orch", "ts": datetime.now(timezone.utc).isoformat(),
+                                    "step": state.current_step, "decision": "end_session",
+                                    "reason": f"idle for {int(idle)} s"})
+                closed.append(sid)
+        if closed:
+            from apps.observability import metrics
+            for sid in closed:
+                metrics.record_session_end(self._sessions[sid])
+        return {"closed": closed, "purged": purged}
 
     def update_escalation(self, session_id: str, escalation: EscalationOutput) -> None:
         """Called by the escalation watchdog (acknowledged / escalated / unacknowledged)."""
         self._escalations[session_id] = escalation
+        if escalation.status in ("acknowledged", "unacknowledged"):
+            from apps.observability import metrics
+            metrics.record_escalation_update(escalation)
         if session_id in self._sessions:
             self._merge_escalation(self._sessions[session_id])
 

@@ -18,7 +18,12 @@ Every outgoing message passes the output guardrail before it is returned.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import hashlib
+import hmac
+import re
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
 
 from langgraph.graph import END, START, StateGraph
 
@@ -33,7 +38,9 @@ from apps.agents.shared.parsing import parse_choice, parse_consent, parse_phone
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.shared.schemas import Message, SessionState, SymptomSet
 from apps.agents.triage import TriageAgent
+from apps.observability import metrics
 
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 MAX_PHONE_TRIES = 3
 MAX_CONSENT_TRIES = 2
 MAX_SLOT_TRIES = 2
@@ -61,13 +68,15 @@ class Orchestrator:
     def __init__(self, repo: PatientRepository, history: HistoryAgent, triage: TriageAgent,
                  scheduling: SchedulingAgent, escalation: EscalationAgent,
                  detector: RedFlagDetector | None = None, hospital_name: str | None = None,
-                 communication: CommunicationAgent | None = None):
+                 communication: CommunicationAgent | None = None, verify_phone: bool | None = None):
         self.repo = repo
         self.history = history
         self.triage = triage
         self.scheduling = scheduling
         self.escalation = escalation
         self.communication = communication
+        self.verify_phone = (verify_phone if verify_phone is not None
+                             else get_settings().chat_phone_verification)
         self.detector = detector or get_detector()
         self.hospital_name = hospital_name or get_settings().pilot_hospital_name
         self.graph = self._build()
@@ -80,13 +89,20 @@ class Orchestrator:
 
         Works on a copy: if anything fails, the caller's state is unchanged.
         """
+        started = time.perf_counter()
+        before = state
         state = state.model_copy(deep=True)
         n_before = len(state.messages)
         state.messages.append(Message(role="user", content=text))
         state.next_agent = None
-        result = SessionState.model_validate(await self.graph.ainvoke(state))
+        try:
+            result = SessionState.model_validate(await self.graph.ainvoke(state))
+        except Exception:
+            metrics.TURN_ERRORS.labels(before.channel).inc()
+            raise
         replies = [m for m in result.messages[n_before:] if m.role == "assistant"]
         self._apply_output_guardrail(result, replies)
+        metrics.record_turn(before, result, time.perf_counter() - started)
         return result, replies
 
     def _apply_output_guardrail(self, state: SessionState, replies: list[Message]) -> None:
@@ -183,8 +199,10 @@ class Orchestrator:
                 self._say(state, "ask_phone")
             return self._wait(state, "phone", "need phone to identify patient")
 
-        state.pending_question = None
         state.patient.phone = phone
+        if self.verify_phone and not state.patient.phone_verified:
+            return await self._verify_phone(state)
+        state.pending_question = None
         found = self.repo.lookup(phone=phone)      # identity only: allowed before consent
         if found:
             rec = found[0]
@@ -203,6 +221,49 @@ class Orchestrator:
             state.patient.consent_scope = ["clinical"]
         state.current_step = "consent"
         return self._goto(state, "consent", reason)
+
+    def _otp_hash(self, state: SessionState, code: str) -> str:
+        return hashlib.sha256(f"{state.session_id}:{state.patient.phone}:{code}".encode()).hexdigest()
+
+    async def _verify_phone(self, state: SessionState) -> dict:
+        """Chat: a typed phone number is unverified. Send an SMS code before opening the file."""
+        s = get_settings()
+        if state.pending_question != "otp":
+            code = f"{secrets.randbelow(10**6):06d}"
+            sent = self.communication is not None and await self.communication.send_otp(
+                state, code, s.otp_ttl_minutes)
+            if not sent:
+                return self._otp_give_up(state, "could not send verification SMS")
+            state.otp = {"hash": self._otp_hash(state, code),
+                         "expires_at": (datetime.now(timezone.utc)
+                                        + timedelta(minutes=s.otp_ttl_minutes)).isoformat()}
+            p = state.patient.phone
+            self._say(state, "otp_sent", masked=f"{p[:3]}*****{p[-3:]}")
+            return self._wait(state, "otp", "verification code sent")
+
+        digits = re.sub(r"\D", "", _last_user_text(state).translate(_ARABIC_DIGITS))
+        expired = (not state.otp or
+                   datetime.fromisoformat(state.otp["expires_at"]) < datetime.now(timezone.utc))
+        if not expired and len(digits) == 6 and hmac.compare_digest(
+                self._otp_hash(state, digits), state.otp["hash"]):
+            state.patient.phone_verified, state.otp = True, None
+            state.retries.pop("otp", None)
+            state.trace.append({"agent": "orch", "ts": datetime.now(timezone.utc).isoformat(),
+                                "step": "identify", "decision": "phone_verified", "reason": "otp ok"})
+            return await self._identify(state)
+        tries = state.retries.get("otp", 0) + 1
+        state.retries["otp"] = tries
+        if expired or tries >= s.otp_max_tries:
+            return self._otp_give_up(state, "code expired" if expired else "too many wrong codes")
+        self._say(state, "otp_wrong")
+        return self._wait(state, "otp", "wrong verification code")
+
+    def _otp_give_up(self, state: SessionState, reason: str) -> dict:
+        state.otp, state.pending_question = None, None
+        state.patient.phone = None            # unverified: no file, no SMS to this number
+        self._say(state, "otp_failed")
+        state.current_step = "consent"
+        return self._goto(state, "consent", f"phone not verified ({reason}); continue unidentified")
 
     async def _consent(self, state: SessionState) -> dict:
         state.current_step = "consent"
@@ -262,7 +323,11 @@ class Orchestrator:
             found = self.repo.lookup(phone=state.patient.phone)
             if found:
                 state.patient.patient_id, state.patient.name = found[0]["patient_id"], found[0]["name"]
-        state.triage = self.triage.assess(text, SymptomSet(), state.history)
+        state.triage = t = self.triage.assess(text, SymptomSet(), state.history)
+        state.trace.append({"agent": "triage", "ts": datetime.now(timezone.utc).isoformat(),
+                            "next_action": t.next_action, "band": t.band, "risk_score": t.risk_score,
+                            "red_flags": t.red_flags, "cited_chunks": t.cited_chunks,
+                            "reason": t.reasoning_trace, "extractor": None})
         state.pending_question = None
         state.current_step = "escalate"
         return self._goto(state, "escalate", f"red flags {state.triage.red_flags}")
@@ -334,6 +399,7 @@ class Orchestrator:
         return self._goto(state, "confirm", out.reasoning)
 
     def _callback(self, state: SessionState, reason: str) -> dict:
+        self.scheduling.calendar.release(state.session_id)     # free the held options
         self._say(state, "callback", phone=self._phone_suffix(state))
         state.pending_question = None
         state.end_reason = "callback_requested"

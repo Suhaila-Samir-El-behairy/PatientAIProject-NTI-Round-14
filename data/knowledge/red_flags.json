@@ -1,41 +1,315 @@
 {
-  "_note": "ILLUSTRATIVE LIST FOR THE DIPLOMA PILOT. Must be reviewed and extended by a clinician before any real use. Phrases are matched after normalization (apps/agents/shared/text.py); English phrases match on word boundaries, Arabic phrases as substrings.",
+  "_note": "ILLUSTRATIVE LIST FOR THE DIPLOMA PILOT. Must be reviewed and extended by a clinician before any real use. Phrases are matched after normalization (apps/agents/shared/text.py); English phrases match on word boundaries (an apostrophe is optional: \"cant\" = \"can't\"), Arabic phrases as substrings, Franco-Arabic (Arabizi) phrases on a vowel-less skeleton so spelling variants (mesh/msh, a2dar/2ader) match.",
   "red_flags": {
     "breathing_difficulty": {
-      "en": ["can't breathe", "cannot breathe", "can not breathe", "not breathing", "stopped breathing", "choking", "struggling to breathe"],
-      "ar": ["مش قادر اتنفس", "مش عارف اتنفس", "مش قادره اتنفس", "مش عارفه اتنفس", "نفسي مقطوع", "ضيق تنفس شديد", "بتخنق", "مبيتنفسش", "مش بيتنفس"]
+      "en": [
+        "can't breathe",
+        "cannot breathe",
+        "can not breathe",
+        "not breathing",
+        "stopped breathing",
+        "choking",
+        "struggling to breathe",
+        "can't breath",
+        "turning blue",
+        "lips are blue",
+        "blue lips",
+        "gasping for air",
+        "breathless at rest",
+        "breathless even sitting",
+        "short of breath at rest",
+        "out of breath at rest",
+        "breathless even when sitting"
+      ],
+      "ar": [
+        "مش قادر اتنفس",
+        "مش عارف اتنفس",
+        "مش قادره اتنفس",
+        "مش عارفه اتنفس",
+        "نفسي مقطوع",
+        "ضيق تنفس شديد",
+        "بتخنق",
+        "مبيتنفسش",
+        "مش بيتنفس",
+        "مش قادر اخد نفسي",
+        "مش قادره اخد نفسي",
+        "شفايفه زرقا",
+        "لونه ازرق",
+        "وشه ازرق",
+        "نهجان وانا قاعد",
+        "بنهج وانا قاعد",
+        "نهجان وانا مرتاح",
+        "بنهج وانا نايم",
+        "نهجان وانا نايم"
+      ],
+      "franco": [
+        "msh 2ader atnafas",
+        "msh 2adra atnafas",
+        "msh ader atnafas",
+        "msh adra atnafas",
+        "msh 3aref atnafas",
+        "msh 3arfa atnafas",
+        "nafasy ma2too3",
+        "msh by2tnafas",
+        "mbyetnafasch"
+      ]
     },
     "chest_pain": {
-      "en": ["chest pain", "pain in my chest", "chest is hurting", "chest hurts", "chest tightness", "pressure in my chest"],
-      "ar": ["وجع في صدري", "وجع في الصدر", "الم في الصدر", "الم في صدري", "صدري بيوجعني", "صدري واجعني", "تقل على صدري", "ضغط على صدري"]
+      "en": [
+        "chest pain",
+        "pain in my chest",
+        "chest is hurting",
+        "chest hurts",
+        "chest tightness",
+        "pressure in my chest",
+        "heart attack",
+        "crushing chest"
+      ],
+      "ar": [
+        "وجع في صدري",
+        "وجع في الصدر",
+        "الم في الصدر",
+        "الم في صدري",
+        "صدري بيوجعني",
+        "صدري واجعني",
+        "تقل على صدري",
+        "ضغط على صدري",
+        "ازمه قلبيه",
+        "جلطه في القلب",
+        "ذبحه صدريه"
+      ],
+      "franco": [
+        "wag3 fe sedri",
+        "sedri bywga3ny",
+        "alam fe sedri"
+      ]
     },
     "unconscious": {
-      "en": ["unconscious", "passed out", "not responding", "unresponsive", "won't wake up"],
-      "ar": ["اغمي عليه", "اغمي عليها", "اغمي عليا", "فاقد الوعي", "فاقده الوعي", "مش بيرد علينا", "مش بيفوق", "مش بتفوق"]
+      "en": [
+        "unconscious",
+        "passed out",
+        "not responding",
+        "unresponsive",
+        "won't wake up",
+        "collapsed",
+        "fainted and",
+        "not waking up",
+        "can't wake him",
+        "can't wake her",
+        "cant wake"
+      ],
+      "ar": [
+        "اغمي عليه",
+        "اغمي عليها",
+        "اغمي عليا",
+        "فاقد الوعي",
+        "فاقده الوعي",
+        "مش بيرد علينا",
+        "مش بيفوق",
+        "مش بتفوق",
+        "مغمي عليه",
+        "مغمي عليها",
+        "وقع ومش بيرد",
+        "مش بيصحي",
+        "مش بتصحي"
+      ],
+      "franco": [
+        "oghma 3aleh",
+        "oghma 3aleha",
+        "msh beyrod",
+        "msh byrod",
+        "msh byfoo2"
+      ]
     },
     "suicidal": {
-      "en": ["suicide", "suicidal", "kill myself", "want to die", "end my life", "hurt myself"],
-      "ar": ["عايز اموت", "عايزه اموت", "هنتحر", "انتحار", "اقتل نفسي", "اموت نفسي", "هموت نفسي", "انهي حياتي"]
+      "en": [
+        "suicide",
+        "suicidal",
+        "kill myself",
+        "want to die",
+        "end my life",
+        "hurt myself",
+        "don't want to live",
+        "overdose on purpose",
+        "take my own life"
+      ],
+      "ar": [
+        "عايز اموت",
+        "عايزه اموت",
+        "هنتحر",
+        "انتحار",
+        "اقتل نفسي",
+        "اموت نفسي",
+        "هموت نفسي",
+        "انهي حياتي",
+        "انتحر",
+        "مش عايز اعيش",
+        "مش عايزه اعيش",
+        "زهقت من حياتي وعايز اموت"
+      ],
+      "franco": [
+        "3ayez amoot",
+        "3ayza amoot",
+        "hantehar",
+        "2atl nafsy",
+        "amawet nafsy"
+      ]
     },
     "stroke_symptoms": {
-      "en": ["face drooping", "face is drooping", "slurred speech", "can't move my arm", "can't move my leg", "one side of my body", "sudden weakness"],
-      "ar": ["وشه مايل", "وشي مايل", "بقه مايل", "كلامه تقيل", "لسانه تقيل", "مش قادر احرك ايدي", "مش قادر احرك رجلي", "نص جسمي", "نص جسمه"]
+      "en": [
+        "face drooping",
+        "face is drooping",
+        "slurred speech",
+        "can't move my arm",
+        "can't move my leg",
+        "one side of my body",
+        "sudden weakness",
+        "stroke",
+        "face is crooked",
+        "can't speak properly"
+      ],
+      "ar": [
+        "وشه مايل",
+        "وشي مايل",
+        "بقه مايل",
+        "كلامه تقيل",
+        "لسانه تقيل",
+        "مش قادر احرك ايدي",
+        "مش قادر احرك رجلي",
+        "نص جسمي",
+        "نص جسمه",
+        "جلطه في المخ",
+        "جلطه",
+        "سكته دماغيه",
+        "مش قادر يتكلم فجاه"
+      ],
+      "franco": [
+        "galta",
+        "wesho mayel",
+        "kalamo te2eel"
+      ]
     },
     "severe_bleeding": {
-      "en": ["bleeding heavily", "heavy bleeding", "won't stop bleeding", "can't stop the bleeding", "bleeding a lot", "vomiting blood", "coughing up blood"],
-      "ar": ["نزيف جامد", "نزيف شديد", "الدم مش بيقف", "بينزف كتير", "بنزف كتير", "بيرجع دم", "بكح دم", "بيكح دم"]
+      "en": [
+        "bleeding heavily",
+        "heavy bleeding",
+        "won't stop bleeding",
+        "can't stop the bleeding",
+        "bleeding a lot",
+        "vomiting blood",
+        "coughing up blood"
+      ],
+      "ar": [
+        "نزيف جامد",
+        "نزيف شديد",
+        "الدم مش بيقف",
+        "بينزف كتير",
+        "بنزف كتير",
+        "بيرجع دم",
+        "بكح دم",
+        "بيكح دم"
+      ],
+      "franco": [
+        "nazeef gamed",
+        "nazif gamed",
+        "bynzef"
+      ]
     },
     "seizure": {
-      "en": ["seizure", "seizing", "convulsing", "convulsions", "having a fit"],
-      "ar": ["تشنجات", "تشنج", "بيتشنج", "بتتشنج", "جاله تشنج", "جاتله تشنجات"]
+      "en": [
+        "seizure",
+        "seizing",
+        "convulsing",
+        "convulsions",
+        "having a fit"
+      ],
+      "ar": [
+        "تشنجات",
+        "تشنج",
+        "بيتشنج",
+        "بتتشنج",
+        "جاله تشنج",
+        "جاتله تشنجات"
+      ],
+      "franco": [
+        "byetshanag",
+        "tashanogat",
+        "betetshanag"
+      ]
     },
     "anaphylaxis": {
-      "en": ["throat is closing", "throat closing", "swollen tongue", "tongue is swelling", "lips swelling"],
-      "ar": ["زوري بيقفل", "لساني ورم", "لساني وارم", "شفايفي ورمت", "وشي ورم وبتخنق"]
+      "en": [
+        "throat is closing",
+        "throat closing",
+        "swollen tongue",
+        "tongue is swelling",
+        "lips swelling"
+      ],
+      "ar": [
+        "زوري بيقفل",
+        "لساني ورم",
+        "لساني وارم",
+        "شفايفي ورمت",
+        "وشي ورم وبتخنق"
+      ],
+      "franco": [
+        "zoro by2fel",
+        "msh 2ader ablaa3"
+      ]
+    },
+    "poisoning_overdose": {
+      "en": [
+        "overdose",
+        "overdosed",
+        "took too many pills",
+        "swallowed pills",
+        "swallowed poison",
+        "drank bleach",
+        "drank chlorine",
+        "rat poison",
+        "poisoned",
+        "swallowed a battery"
+      ],
+      "ar": [
+        "جرعه زياده",
+        "حبوب كتير",
+        "بلع حبوب",
+        "بلعت حبوب",
+        "شرب كلور",
+        "شربت كلور",
+        "شرب سم",
+        "شربت سم",
+        "سم فيران",
+        "بلع بطاريه",
+        "ابني بلع",
+        "بنتي بلعت"
+      ],
+      "franco": [
+        "shereb clor",
+        "shereb sem",
+        "bala3 7oboob",
+        "gor3a zyada"
+      ]
     }
   },
   "handoff_human": {
-    "en": ["real person", "human agent", "talk to a human", "speak to a human", "talk to someone real", "speak to a person", "talk to a person"],
-    "ar": ["عايز اكلم حد", "عايزه اكلم حد", "اكلم بني ادم", "اكلم انسان", "دكتور حقيقي", "عايز اكلم موظف", "حد حقيقي"]
+    "en": [
+      "real person",
+      "human agent",
+      "talk to a human",
+      "speak to a human",
+      "talk to someone real",
+      "speak to a person",
+      "talk to a person"
+    ],
+    "ar": [
+      "عايز اكلم حد",
+      "عايزه اكلم حد",
+      "اكلم بني ادم",
+      "اكلم انسان",
+      "دكتور حقيقي",
+      "عايز اكلم موظف",
+      "حد حقيقي"
+    ]
   }
 }

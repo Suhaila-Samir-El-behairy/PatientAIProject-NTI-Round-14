@@ -88,6 +88,18 @@ ORCHESTRATOR_MESSAGES: dict[str, dict[str, str]] = {
         "en": "I couldn't read that number. Please send an Egyptian mobile number, like 01012345678.",
         "ar": "مقدرتش أقرا الرقم. ابعتلي رقم موبايل مصري، زي 01012345678.",
     },
+    "otp_sent": {
+        "en": "To protect your file, I've sent a 6-digit code by SMS to {masked}. Please type it here.",
+        "ar": "عشان نحمي ملفك، بعتنالك كود من ٦ أرقام في رسالة على {masked}. اكتبه هنا من فضلك.",
+    },
+    "otp_wrong": {
+        "en": "That code isn't right. Please check the SMS and try again.",
+        "ar": "الكود ده مش صح. بص على الرسالة وجرب تاني.",
+    },
+    "otp_failed": {
+        "en": "I couldn't verify this number, so we'll continue without opening a patient file.",
+        "ar": "مقدرتش أتأكد من الرقم، فهنكمل من غير ما نفتح ملف.",
+    },
     "no_phone_continue": {
         "en": "No problem, we can continue without opening your file.",
         "ar": "مفيش مشكلة، نقدر نكمل من غير ما نفتح ملفك.",

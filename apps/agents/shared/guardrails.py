@@ -3,6 +3,11 @@
 Runs before any LLM call (docs/technical-framework.md section 5.2.3). No model
 judgment is involved, so the result is fast (< 50 ms budget) and testable.
 Errs on the side of safety: a negated phrase ("no chest pain") still matches.
+
+Three phrase lists per flag: ``en`` (word boundaries, apostrophe optional),
+``ar`` (substring after Arabic normalization) and ``franco`` (Arabizi: Egyptian
+Arabic in Latin letters and digits, matched on a vowel-less skeleton so that
+"mesh a2dar atnafes" and "msh 2ader atnafas" are the same).
 """
 from __future__ import annotations
 
@@ -14,6 +19,17 @@ from pathlib import Path
 
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.text import normalize_text
+
+_VOWELS = re.compile(r"[aeiouy]")
+_NOT_LATIN = re.compile(r"[^a-z0-9' ]+")
+
+
+def franco_skeleton(text: str) -> str:
+    """Arabizi spelling-insensitive form: Latin letters/digits only, vowels and repeats dropped."""
+    s = _NOT_LATIN.sub(" ", normalize_text(text)).replace("'", "")
+    s = _VOWELS.sub("", s)
+    s = re.sub(r"(.)\1+", r"\1", s)          # "ma2too3" -> "m2t3"
+    return re.sub(r"\s+", " ", s).strip()
 
 
 @dataclass(frozen=True)
@@ -29,7 +45,7 @@ class GuardrailResult:
 
 class RedFlagDetector:
     def __init__(self, config: dict):
-        self._red_flags: dict[str, list[tuple[str, re.Pattern]]] = {
+        self._red_flags: dict[str, list[tuple[str, re.Pattern, str]]] = {
             flag: self._compile(langs) for flag, langs in config["red_flags"].items()
         }
         self._handoff = self._compile(config.get("handoff_human", {}))
@@ -39,29 +55,35 @@ class RedFlagDetector:
         return list(self._red_flags)
 
     @staticmethod
-    def _compile(langs: dict[str, list[str]]) -> list[tuple[str, re.Pattern]]:
+    def _compile(langs: dict[str, list[str]]) -> list[tuple[str, re.Pattern, str]]:
         patterns = []
         for lang, phrases in langs.items():
             for phrase in phrases:
+                if lang == "franco":
+                    skel = franco_skeleton(phrase)
+                    pat = re.compile(rf"(?<![a-z0-9]){re.escape(skel)}(?![a-z0-9])")
+                    patterns.append((phrase, pat, "franco"))
+                    continue
                 norm = normalize_text(phrase)
                 if lang == "en":
-                    # word boundaries so "human" does not match "humanitarian"
-                    pat = re.compile(rf"(?<![a-z]){re.escape(norm)}(?![a-z])")
+                    # word boundaries so "human" does not match "humanitarian"; "can't" == "cant"
+                    body = re.escape(norm).replace("'", "'?")
+                    pat = re.compile(rf"(?<![a-z]){body}(?![a-z])")
                 else:
                     pat = re.compile(re.escape(norm))
-                patterns.append((phrase, pat))
+                patterns.append((phrase, pat, "text"))
         return patterns
 
     def scan(self, text: str) -> GuardrailResult:
-        norm = normalize_text(text)
+        forms = {"text": normalize_text(text), "franco": franco_skeleton(text)}
         flags, phrases = [], []
         for flag, patterns in self._red_flags.items():
-            for phrase, pat in patterns:
-                if pat.search(norm):
+            for phrase, pat, form in patterns:
+                if pat.search(forms[form]):
                     flags.append(flag)
                     phrases.append(phrase)
                     break
-        wants_human = any(pat.search(norm) for _, pat in self._handoff)
+        wants_human = any(pat.search(forms[form]) for _, pat, form in self._handoff)
         return GuardrailResult(red_flags=flags, matched_phrases=phrases, wants_human=wants_human)
 
 
