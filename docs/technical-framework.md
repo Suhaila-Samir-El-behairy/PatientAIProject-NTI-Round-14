@@ -108,7 +108,7 @@ flowchart TB
 
 **Guardrails** (from the business proposal):
 - **Input guardrail** sits post-transcription / pre-routing. It runs the deterministic red-flag keyword scan (§5.2.3), strips PII from logs, and blocks prompt injection.
-- **Output guardrail** sits post-generation / pre-delivery, between Triage and the Communication Agent. It blocks diagnosis language, unsupported clinical claims, and answers with no cited chunk.
+- **Output guardrail** sits post-generation / pre-delivery, between Triage and the Communication Agent. It blocks diagnosis language, unsupported clinical claims, and answers with no cited chunk. Implemented in [`output_guardrail.py`](../apps/agents/shared/output_guardrail.py) and applied to **every** outgoing message in `Orchestrator.handle`: a blocked message is replaced by a safe fallback and logged in the trace.
 
 ### 2.2 Two Trust Boundaries
 
@@ -408,6 +408,8 @@ class TriageOutput(BaseModel):
 
     # Tracing
     reasoning_trace: str = ""            # short LLM reasoning summary for audit
+    suggested_specialty: Optional[str] = None  # clinic for Scheduling: protocol specialty,
+                                               # pediatrics if < 16, OB/GYN if pregnant + abdominal pain
 ```
 
 **How the score is produced.** The LLM **does not** pick the score. Its only job is to extract structured symptoms (`SymptomSet`) from the dialogue. `score_risk` ([`scoring.py`](../apps/agents/shared/scoring.py)) is a **deterministic weighted formula** over the extracted symptoms, the profile (age, conditions) and the protocol weights retrieved by RAG. This makes the score reproducible and unit-testable:
@@ -499,7 +501,7 @@ These run in the **input guardrail**, before any LLM call, and again inside Tria
 | ------ | -------------------------------- |
 | green  | Next available within 7 days (if the patient wants a visit) |
 | yellow | Within 72 hours                  |
-| orange | Same day (urgent slot)           |
+| orange | Within 24 h, earliest first (same day when the clinics are open); none → escalate to the on-call urgent-review doctor |
 | red    | Not scheduled here; Escalation handles it, follow-up is booked afterwards |
 
 **4.2 Output**
@@ -530,7 +532,8 @@ class SchedulingOutput(BaseModel):
 
 **Validation Rules**
 - Never book outside the band's window.
-- Ask for confirmation before `book_slot` (chat: button / voice: "أيوه").
+- Ask for confirmation before `book_slot`: up to 3 options are proposed and the patient replies with a number ("2", "٢", "التاني", "the first one") or "no" (→ reception call-back).
+- If the protocol specialty has no slot in the window, fall back to general practice (except pediatrics).
 - One active appointment per patient per specialty.
 
 **Error Cases**
@@ -607,6 +610,10 @@ class CommunicationOutput(BaseModel):
 ```python
 class EscalationOutput(BaseModel):
     paged: bool
+    page_id: Optional[str] = None
+    reason: Optional[Literal["emergency", "no_urgent_slot", "handoff_human"]] = None
+    status: Literal["open", "acknowledged", "unacknowledged", "queued", "failed"] = "open"
+    attempts: list[dict] = []              # [{contact_id, name, method, sent_at}]
     clinician_id: Optional[str] = None
     clinician_name: Optional[str] = None
     specialty: Optional[str] = None
@@ -638,7 +645,7 @@ class EscalationOutput(BaseModel):
 
 | Condition                     | Behavior                                                       |
 | ----------------------------- | -------------------------------------------------------------- |
-| No ack within SLA (30 s)      | Page the next on-call clinician, then the charge nurse; `sla_met = False` |
+| No ack within SLA (30 s)      | Page the next on-call clinician, then the charge nurse; `sla_met = False`. Runs as a background watchdog: the patient already has emergency instructions and is never kept waiting |
 | Pager API down                | Fall back to SMS + call to the on-call number                  |
 | `handoff_human` out of hours  | Offer a call-back booking via Scheduling                       |
 
@@ -691,7 +698,7 @@ stateDiagram-v2
     Refuse --> [*]
 ```
 
-**Implementation (Phase 2).** [`orchestrator.py`](../apps/agents/orchestrator.py) builds this as a LangGraph `StateGraph` over `SessionState`. One API call = one patient turn: the graph starts at an entry router (red flag → `emergency`, "human please" → `handoff`, otherwise resume at `current_step`) and runs until a node sets `pending_question` (waiting for the patient: `phone`, `consent` or `triage`) or the session ends. Every node writes its successor into `next_agent` and appends a routing entry to `trace`. Phone and consent answers are parsed deterministically (no LLM). Re-asks are bounded: 3 tries for the phone (then continue unidentified), 2 for consent (an unclear answer is never treated as yes). Scheduling and Escalation are placeholders until Phase 3.
+**Implementation (Phase 2).** [`orchestrator.py`](../apps/agents/orchestrator.py) builds this as a LangGraph `StateGraph` over `SessionState`. One API call = one patient turn: the graph starts at an entry router (red flag → `emergency`, "human please" → `handoff`, otherwise resume at `current_step`) and runs until a node sets `pending_question` (waiting for the patient: `phone`, `consent` or `triage`) or the session ends. Every node writes its successor into `next_agent` and appends a routing entry to `trace`. Phone and consent answers are parsed deterministically (no LLM). Re-asks are bounded: 3 tries for the phone (then continue unidentified), 2 for consent (an unclear answer is never treated as yes). Since Phase 3 the `schedule` node proposes slots and waits on `pending_question = "slot"`; `escalate` pages through the Escalation Agent (on-call chains in `data/synthetic/doctors.json`, staff acknowledge with `POST /pages/{id}/ack`). If a red flag arrives and the caller's phone is known, the patient is identified by phone (identity only, no clinical read) so the page names them.
 
 **Routing rules summary**
 
@@ -905,7 +912,7 @@ PatientAIProject-NTI-Round-14/
 │   ├── channels/                 # twilio_voice.py, twilio_sms.py, asr_tts.py
 │   └── eval/                     # ragas_eval.py, triage_accuracy.py, conversation_traces.py
 ├── data/
-│   ├── synthetic/                # Generated patient data
+│   ├── synthetic/                # patients.json (50 fake patients), doctors.json (clinics, on-call chains)
 │   ├── knowledge/                # triage_protocols.json, red_flags.json (FAQ later)
 │   └── eval/                     # Gold standard test cases
 ├── infra/

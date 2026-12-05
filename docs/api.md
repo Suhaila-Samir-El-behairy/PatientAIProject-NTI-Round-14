@@ -32,11 +32,13 @@ returned `session_id` with every following message.
 | -------------- | --------------- | ----------------------------------------------------------- |
 | `session_id`   | string          |                                                             |
 | `replies`      | list[string]    | Assistant messages for this turn, in order                  |
-| `current_step` | string          | State-machine step (`identify`, `consent`, `triage`, `end`, `refuse`, …) |
-| `awaiting`     | string \| null  | What the assistant is waiting for: `phone`, `consent`, `triage` |
+| `current_step` | string          | State-machine step (`identify`, `consent`, `triage`, `schedule`, `end`, `refuse`, …) |
+| `awaiting`     | string \| null  | What the assistant is waiting for: `phone`, `consent`, `triage`, `slot` |
 | `end_session`  | bool            | `true` when the conversation is finished                    |
 | `band`         | string \| null  | Triage band once assessed                                   |
 | `next_action`  | string \| null  | Triage next action once assessed                            |
+| `appointment`  | object \| null  | Once booked: `appointment_id`, `doctor_name`, `specialty`, `slot_start`, `slot_end`, `location` |
+| `escalation`   | object \| null  | Once escalated: `page_id`, `reason` (`emergency` / `no_urgent_slot` / `handoff_human`), `status`, `clinician_name`, `sla_target_seconds` |
 
 **Errors**
 
@@ -59,8 +61,26 @@ curl -s localhost:8000/chat -H 'content-type: application/json' \
 
 curl -s localhost:8000/chat -H 'content-type: application/json' \
   -d '{"session_id": "…", "text": "ايوه"}'
-# -> triage result, "band": "yellow", "end_session": true
+# -> triage result + 3 appointment options, "band": "yellow", "awaiting": "slot"
+
+curl -s localhost:8000/chat -H 'content-type: application/json' \
+  -d '{"session_id": "…", "text": "٢"}'
+# -> booking confirmation, "appointment": {...}, "end_session": true
 ```
+
+## Staff: pager (`/pages`)
+
+Pilot only, **no authentication yet**.
+
+| Method | Path                     | Purpose                                                   |
+| ------ | ------------------------ | --------------------------------------------------------- |
+| GET    | `/pages?status=open`     | List pages (`open`, `acknowledged`, `unacknowledged`, `queued`) with SBAR summary and attempts |
+| GET    | `/pages/{page_id}`       | One page                                                   |
+| POST   | `/pages/{page_id}/ack`   | Body `{"contact_id": "D011"}`. Only contacts on that page's chain (403 otherwise) |
+
+If nobody acknowledges within `EMERGENCY_SLA_SECONDS` (30), the next contact is paged:
+emergency `D011 → D012 → N001` (charge nurse), urgent review `D003 → D002 → N001`.
+For demos, set `MOCK_PAGER_AUTO_ACK_SECONDS=8` so the first contact "acknowledges" by itself.
 
 Demo patients (synthetic): `01000000001` Ahmed Hassan (69, hypertension + diabetes, consent on file),
 `01100000002` Mona Ali (no consent on file), `01200000003` Sara Ibrahim (English, asthma, consent on file).
