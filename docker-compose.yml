@@ -1,16 +1,19 @@
-version: "3.9"
 services:
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
     ports:
       - "8000:8000"
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false   # copy .env.example to .env
     volumes:
       - .:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-    depends_on:
-      - postgres
-    # Free-tier friendly: no postgres needed for Phase 0. Commented.
+    command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000 --reload
+    # Phase 0 needs no Postgres. Uncomment the service below (and add
+    # `depends_on: [postgres]` to api) when the data layer lands in Phase 2.
+
   # postgres:
   #   image: pgvector/pgvector:pg16
   #   environment:
@@ -20,5 +23,6 @@ services:
   #     - "5432:5432"
   #   volumes:
   #     - pgdata:/var/lib/postgresql/data
+
 # volumes:
 #   pgdata:

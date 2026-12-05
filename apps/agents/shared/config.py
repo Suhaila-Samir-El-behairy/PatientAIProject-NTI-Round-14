@@ -1,9 +1,16 @@
-"""Centralized settings, loaded from .env."""
+"""Centralized settings, loaded from .env.
+
+Use ``get_settings()`` instead of a module-level instance, so that importing
+this module (e.g. in tests) never fails when no ``.env`` / API key exists.
+"""
+from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
-    google_api_key: str
-    llm_model: str = "gemini-2.0-flash-exp"
+    google_api_key: str = ""
+    llm_model: str = "gemini-2.5-flash"
     llm_temperature: float = 0.0
     chroma_persist_dir: str = "./.chroma"
     kb_collection: str = "clinical_protocols"
@@ -14,4 +21,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-settings = Settings()
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
