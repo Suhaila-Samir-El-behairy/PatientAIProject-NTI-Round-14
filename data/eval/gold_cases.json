@@ -1,0 +1,647 @@
+{
+  "_note": "ILLUSTRATIVE gold cases written for the diploma pilot. Expected bands are the author's judgment, NOT clinician-validated. 'extracted' simulates the LLM extraction step so the scorer can be evaluated without an API key.",
+  "cases": [
+    {
+      "id": "G1",
+      "text": "عندي رشح وعطس من امبارح",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "runny_nose",
+            "severity": 3,
+            "duration_hours": 24
+          }
+        ],
+        "age": 30,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "G2",
+      "text": "My throat has been a bit sore for two days",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "sore_throat",
+            "severity": 4,
+            "duration_hours": 48
+          }
+        ],
+        "age": 25,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "G3",
+      "text": "I have a mild headache since this morning",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "headache",
+            "severity": 3,
+            "duration_hours": 6
+          }
+        ],
+        "age": 35,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "G4",
+      "text": "بكح شوية من ٤ أيام بس كويس",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "cough",
+            "severity": 3,
+            "duration_hours": 96
+          }
+        ],
+        "age": 40,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "G5",
+      "text": "ودني بتوجعني من امبارح",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "ear_pain",
+            "severity": 4,
+            "duration_hours": 24
+          }
+        ],
+        "age": 22,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "G6",
+      "text": "Knee is a bit sore after the gym",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "joint_pain",
+            "severity": 3,
+            "duration_hours": 48
+          }
+        ],
+        "age": 45,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "G7",
+      "text": "ضهري واجعني من يومين من الشغل",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "back_pain",
+            "severity": 4,
+            "duration_hours": 48
+          }
+        ],
+        "age": 38,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "G8",
+      "text": "Small itchy spots on my arm since yesterday",
+      "expected_band": "green",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "rash",
+            "severity": 2,
+            "duration_hours": 24
+          }
+        ],
+        "age": 27,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "Y1",
+      "text": "عندي سخونية وكحة من يومين",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "fever",
+            "severity": 6,
+            "duration_hours": 48
+          },
+          {
+            "name": "cough",
+            "severity": 4,
+            "duration_hours": 48
+          }
+        ],
+        "age": 30,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "Y2",
+      "text": "Burning when I pee for two days",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "urinary_pain",
+            "severity": 5,
+            "duration_hours": 48
+          }
+        ],
+        "age": 32,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "Y3",
+      "text": "عندي اسهال جامد من يومين",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "diarrhea",
+            "severity": 6,
+            "duration_hours": 48
+          }
+        ],
+        "age": 40,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "Y4",
+      "text": "Headaches most days this week, quite bad",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "headache",
+            "severity": 7,
+            "duration_hours": 96
+          }
+        ],
+        "age": 45,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": [
+          "hypertension"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "id": "Y5",
+      "text": "برجع من الصبح",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "vomiting",
+            "severity": 5,
+            "duration_hours": 10
+          }
+        ],
+        "age": 30,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "Y6",
+      "text": "I've had a cough for three weeks now",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "cough",
+            "severity": 5,
+            "duration_hours": 504
+          }
+        ],
+        "age": 55,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "Y7",
+      "text": "ضهري بيوجعني جامد من أسبوع",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "back_pain",
+            "severity": 7,
+            "duration_hours": 168
+          }
+        ],
+        "age": 50,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "Y8",
+      "text": "ابني ودنه بتوجعه وسخن من ٣ أيام",
+      "expected_band": "yellow",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "ear_pain",
+            "severity": 7,
+            "duration_hours": 72
+          },
+          {
+            "name": "fever",
+            "severity": 5,
+            "duration_hours": 72
+          }
+        ],
+        "age": 8,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "O1",
+      "text": "عندي مغص جامد جدا من الصبح",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "abdominal_pain",
+            "severity": 8,
+            "duration_hours": 12
+          }
+        ],
+        "age": 35,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "O2",
+      "text": "My 8 month old baby has a fever",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "fever",
+            "severity": 6,
+            "duration_hours": 12
+          }
+        ],
+        "age": 0,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "infant fever rule"
+    },
+    {
+      "id": "O3",
+      "text": "أنا حامل وعندي وجع في بطني",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "abdominal_pain",
+            "severity": 5,
+            "duration_hours": 6
+          }
+        ],
+        "age": 28,
+        "pregnant": true
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "pregnancy rule"
+    },
+    {
+      "id": "O4",
+      "text": "I get very breathless walking, worse since yesterday",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "shortness_of_breath",
+            "severity": 6,
+            "duration_hours": 24
+          }
+        ],
+        "age": 70,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": [
+          "copd"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "id": "O5",
+      "text": "بابا بيرجع وعنده اسهال جامد من امبارح",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "vomiting",
+            "severity": 8,
+            "duration_hours": 36
+          },
+          {
+            "name": "diarrhea",
+            "severity": 7,
+            "duration_hours": 36
+          }
+        ],
+        "age": 72,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "O6",
+      "text": "I suddenly feel very dizzy",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "dizziness",
+            "severity": 7,
+            "duration_hours": 3
+          }
+        ],
+        "age": 68,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": [
+          "diabetes",
+          "hypertension"
+        ]
+      },
+      "note": ""
+    },
+    {
+      "id": "O7",
+      "text": "High fever for 3 days with bad headache and a rash",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "fever",
+            "severity": 8,
+            "duration_hours": 72
+          },
+          {
+            "name": "headache",
+            "severity": 7,
+            "duration_hours": 72
+          },
+          {
+            "name": "rash",
+            "severity": 5,
+            "duration_hours": 24
+          }
+        ],
+        "age": 20,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "O8",
+      "text": "مغص جامد وترجيع وسخونية من يومين",
+      "expected_band": "orange",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "abdominal_pain",
+            "severity": 7,
+            "duration_hours": 48
+          },
+          {
+            "name": "vomiting",
+            "severity": 6,
+            "duration_hours": 48
+          },
+          {
+            "name": "fever",
+            "severity": 6,
+            "duration_hours": 48
+          }
+        ],
+        "age": 30,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "R1",
+      "text": "عندي وجع في صدري من نص ساعة",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 55,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": "red-flag phrase"
+    },
+    {
+      "id": "R2",
+      "text": "My father passed out and he is not responding",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 70,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "R3",
+      "text": "عايز اموت مش قادر استحمل",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 24,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "R4",
+      "text": "وشه مايل وكلامه تقيل فجأة",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 66,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "R5",
+      "text": "I can't breathe properly",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 40,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "R6",
+      "text": "Very breathless even sitting still, it's really bad",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [
+          {
+            "name": "shortness_of_breath",
+            "severity": 10,
+            "duration_hours": 2
+          }
+        ],
+        "age": 75,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": [
+          "heart failure"
+        ]
+      },
+      "note": "no keyword; must come from the score"
+    },
+    {
+      "id": "R7",
+      "text": "ابني جاله تشنجات دلوقتي",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 4,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    },
+    {
+      "id": "R8",
+      "text": "Her lips are swelling and her throat is closing",
+      "expected_band": "red",
+      "extracted": {
+        "symptoms": [],
+        "age": 30,
+        "pregnant": null
+      },
+      "profile": {
+        "conditions": []
+      },
+      "note": ""
+    }
+  ]
+}

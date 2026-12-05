@@ -410,14 +410,28 @@ class TriageOutput(BaseModel):
     reasoning_trace: str = ""            # short LLM reasoning summary for audit
 ```
 
-**How the score is produced.** The LLM **does not** pick the score. It does two things: (1) extract structured symptoms from the dialogue, and (2) write the patient-facing explanation. `score_risk` is a **deterministic weighted formula** over the extracted symptoms, the profile (age, conditions) and the protocol weights retrieved by RAG. This makes the score reproducible and unit-testable.
+**How the score is produced.** The LLM **does not** pick the score. Its only job is to extract structured symptoms (`SymptomSet`) from the dialogue. `score_risk` ([`scoring.py`](../apps/agents/shared/scoring.py)) is a **deterministic weighted formula** over the extracted symptoms, the profile (age, conditions) and the protocol weights retrieved by RAG. This makes the score reproducible and unit-testable:
+
+```text
+per symptom  s_i = base_weight_i * (0.4 + 0.6 * severity_i / 10)   (severity default 5)
+                   + 0.05 if lasted >= 72 h
+score = max(s_i)
+      + 0.05 per additional symptom (max +0.10)
+      + 0.10 if age >= 65 or age < 5
+      + 0.05 per high-risk chronic condition (max +0.10)
+minimum orange if: any symptom severity >= 8 | infant (< 1 y) with fever | pregnancy + abdominal pain
+```
+
+The patient-facing explanation comes from fixed bilingual templates plus the advice text stored on the cited KB chunk ([`prompts.py`](../apps/agents/shared/prompts.py)). No free LLM text reaches the patient in Phase 1, so it can never contain a diagnosis. Weights are illustrative and must be calibrated with a clinician.
+
+**Clarifying questions.** When a green/yellow case is missing severity or onset, Triage asks (`need_more_info`). Orange cases are never delayed to ask more. After `TRIAGE_MAX_CLARIFY_LOOPS` (3) turns it stops asking and books urgently with clinician review.
 
 **Tools Available**
 - `retrieve_protocol(symptom: str) -> list[Chunk]`: RAG from the clinical KB
 - `extract_symptoms(messages) -> SymptomSet`: LLM, structured output
-- `score_risk(symptoms, profile, protocols) -> float`: deterministic weighted formula
+- `score_risk(symptoms, profile, protocols) -> ScoreResult`: deterministic weighted formula
 - `map_score_to_band(score) -> Band`
-- `generate_explanation(band, red_flags, lang) -> str`: LLM
+- `generate_explanation(band, red_flags, lang) -> str`: bilingual templates + KB advice
 - `flag_red_flag(text) -> list[str]`: deterministic hard-override check
 
 **Side Effects**
@@ -704,7 +718,7 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
-    Q[Query] --> E[Embedder<br/>bge-m3 or Gemini embeddings]
+    Q[Query] --> E[Embedder<br/>hashing (offline dev) / Gemini / bge-m3]
     E --> S[Similarity Search<br/>top-K=10, cosine]
     S --> R[Reranker<br/>bge-reranker-v2]
     R --> C[Context Pack<br/>top-N=3 with chunk_ids]
@@ -746,6 +760,8 @@ RESPONSE FORMAT (JSON, enforced via structured output = SymptomSet / explanation
 ```
 
 The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_band` (deterministic), not by the LLM.
+
+> **Phase 1 implementation note.** Symptoms are matched to protocols by **exact canonical id** first (deterministic); semantic search is only a fallback, and below a similarity of 0.15 the general protocol `GEN-001` is cited instead. The default offline `HashingEmbedder` is fine for this small KB but weak at true semantic search; set `EMBEDDING_PROVIDER=google` (or add bge-m3) before relying on free-text retrieval. The reranker is a pass-through until a cross-encoder is added.
 
 ---
 
@@ -872,6 +888,9 @@ PatientAIProject-NTI-Round-14/
 │   │   ├── escalation.py
 │   │   └── shared/
 │   │       ├── config.py         # settings from .env
+│   │       ├── guardrails.py     # red-flag + human-handoff detection (§5.2.3)
+│   │       ├── scoring.py        # deterministic risk score
+│   │       ├── text.py           # Arabic/English normalization
 │   │       ├── llm.py            # LLM client factory
 │   │       ├── schemas.py        # all Pydantic contracts (§5.2.1)
 │   │       ├── prompts.py
@@ -881,7 +900,7 @@ PatientAIProject-NTI-Round-14/
 │   └── eval/                     # ragas_eval.py, triage_accuracy.py, conversation_traces.py
 ├── data/
 │   ├── synthetic/                # Generated patient data
-│   ├── knowledge/                # Protocols, red-flag lists, FAQ
+│   ├── knowledge/                # triage_protocols.json, red_flags.json (FAQ later)
 │   └── eval/                     # Gold standard test cases
 ├── infra/
 │   └── docker/Dockerfile         # k8s/ and terraform/ later

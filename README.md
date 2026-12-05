@@ -23,8 +23,10 @@ Escalation) coordinated by a LangGraph orchestrator.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env          # then add your Google AI Studio key
+python scripts/seed_kb.py     # index the clinical knowledge base
 uvicorn apps.api.main:app --reload
 pytest
+python -m apps.eval.triage_accuracy   # triage gold-set report
 ```
 
 Or with Docker:
@@ -34,6 +36,16 @@ docker compose up --build
 ```
 
 Health check: `GET http://localhost:8000/health`
+
+## Status
+
+| Phase | State |
+| --- | --- |
+| 0. Skeleton | Done |
+| 1. Triage + RAG | Done: red-flag guardrail (EN + Egyptian Arabic), clinical KB + Chroma retrieval, deterministic scorer, Triage agent, gold-set eval (97% band agreement, 0 under-triage on 32 illustrative cases) |
+| 2. Orchestrator + History | Next |
+
+> The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 
 ## Layout
 
