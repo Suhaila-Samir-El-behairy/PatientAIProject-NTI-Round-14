@@ -5,7 +5,8 @@ import pytest
 
 from apps.agents.communication import MAX_SEGMENTS, CommunicationAgent
 from apps.agents.shared.schemas import PatientRef, SchedulingOutput, SessionState
-from apps.channels.twilio_sms import OutboxSmsSender, TwilioSmsSender, sms_segments, to_e164
+from apps.channels.messaging import OutboxSender, sms_segments, to_e164
+from apps.channels.twilio_sms import TwilioSmsSender
 from tests.conftest import CAIRO
 
 
@@ -41,7 +42,7 @@ def booked_state(lang="ar-EG", location="Building A, 2nd floor, clinic 4", phone
 
 
 async def test_booking_sms_arabic_is_sent_within_two_segments():
-    outbox = OutboxSmsSender()
+    outbox = OutboxSender()
     agent = CommunicationAgent(outbox, "Test Hospital", tz=CAIRO)
     state = await agent.run(booked_state())
     assert state.communication.delivered and state.communication.message_id == "OUTBOX00001"
@@ -53,7 +54,7 @@ async def test_booking_sms_arabic_is_sent_within_two_segments():
 
 
 async def test_booking_sms_english_has_no_clinical_details():
-    outbox = OutboxSmsSender()
+    outbox = OutboxSender()
     state = booked_state("en")
     state.patient.name = "Sara"
     await CommunicationAgent(outbox, "Test Hospital", tz=CAIRO).send_booking_confirmation(state)
@@ -64,7 +65,7 @@ async def test_booking_sms_english_has_no_clinical_details():
 
 
 def test_long_location_is_dropped_to_respect_segment_limit():
-    agent = CommunicationAgent(OutboxSmsSender(), "Test Hospital", tz=CAIRO)
+    agent = CommunicationAgent(OutboxSender(), "Test Hospital", tz=CAIRO)
     body = agent.booking_sms(booked_state(location="مبنى العيادات الخارجية " * 6))
     assert sms_segments(body) <= MAX_SEGMENTS and "العيادات" not in body
 
@@ -95,7 +96,7 @@ async def test_sms_failure_is_recorded_not_raised():
 
 
 async def test_run_without_booking_or_phone_sends_nothing():
-    outbox = OutboxSmsSender()
+    outbox = OutboxSender()
     agent = CommunicationAgent(outbox, "H", tz=CAIRO)
     await agent.run(SessionState(session_id="x", channel="chat"))
     await agent.run(booked_state(phone=None))

@@ -60,6 +60,23 @@ python scripts/simulate_call.py --emergency        # Arabic red-flag call, no AP
 python scripts/simulate_call.py                    # type what the caller says (needs GOOGLE_API_KEY)
 ```
 
+### Channels
+
+Every channel is a thin adapter over the same conversation core, so consent, red flags and
+guardrails behave the same everywhere. `GET /channels` lists what this server has switched on.
+
+| Channel | Status | Cost |
+| --- | --- | --- |
+| Web chat (`POST /chat`) | Done | Free |
+| Twilio SMS and phone calls | Done (needs a Twilio account) | Paid |
+| Browser voice page | Next (Phase 2) | Free |
+| Telegram bot | Planned (Phase 3) | Free |
+
+Speech engines (`apps/channels/speech.py`): **Whisper** (free, offline) for speech-to-text; for
+text-to-speech **Piper** (free, offline; its only Arabic voice is Jordanian), **edge-tts** (free,
+online, Egyptian-Arabic voices; an unofficial endpoint, so for demos only) and **ElevenLabs** (paid).
+Install the free ones with `pip install '.[voice-local]'`.
+
 ### Real phone calls (Twilio)
 
 1. Buy/verify a Twilio number; put `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` in `.env`.
@@ -78,6 +95,7 @@ python scripts/simulate_call.py                    # type what the caller says (
 | 4. Voice + SMS | Done: Twilio voice webhooks (Egyptian-Arabic speech in, spoken replies out, re-prompts on silence / low confidence, emergency bridge to on-call), inbound SMS conversations, Communication agent sending ≤2-segment booking SMS, webhook signature checks, Whisper + ElevenLabs adapters, call simulator. Real calls need your Twilio account (see below) |
 | 5. Eval + Hardening | Done: evaluation report for every pass criterion ([results](docs/evaluation-report.md)), held-out gold cases (52 total, 98% agreement, 0 under-triage), offline RAG eval, automated red team (61 cases, 6 categories) and the fixes it drove (Franco-Arabic and paraphrased red flags, overdose category, prescription/dose guardrail, SMS code before opening a chat patient's file), keyword fallback when the LLM is down, slot holds for concurrent patients, staff API key (now per-user tokens with roles), rate limit, idle-session expiry, Prometheus metrics + Grafana dashboard + alerts, redacted JSON logs, staff session traces, load test (p95 1.4 s at 50 users), DPIA, runbook, demo script |
 | After Phase 5 | Prometheus run against the live API; patient data rights (withdraw consent in conversation, export, erasure); per-user staff accounts with roles; **encrypted persistent storage** (`DATABASE_URL`: Postgres, AES-256-GCM per row, key rotation, conversations and bookings survive restarts; tested on Postgres 16) |
+| Portfolio 1. Channel layer | Done: every channel goes through one conversation core (`apps/channels/conversations.py`); outbound messages behind one `MessageSender` interface; speech engines in one registry, with **free** engines added (Piper offline TTS, edge-tts with Egyptian-Arabic voices) next to Whisper and ElevenLabs; `GET /channels` shows what is switched on. Twilio is now one adapter among others |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 > Still **not done**: clinician sign-off, a manual red team, and the PDPC licence and cross-border
@@ -102,6 +120,7 @@ and the action plan in [docs/dpia.md](docs/dpia.md).
 | Arabic `<Say>` voice `Google.ar-XA-Wavenet-B` | Voice names vary by Twilio account | Twilio console → Voice → Text-to-speech; change `VOICE_NAME_AR` if needed |
 | Real SMS delivery to Egyptian numbers | Needs Twilio (sender ID rules apply in Egypt) | Book on chat with a real number and check it arrives within 2 segments |
 | Whisper on real call audio (`VOICE_ASR=whisper`) | Model download blocked here | `pip install '.[voice-local]'`, record a call, compare transcript |
+| Free voices on real audio: Piper (`VOICE_TTS=piper`) and edge-tts (`VOICE_TTS=edge`) | Hugging Face (Piper voices) and the edge-tts service are blocked here; tests use fakes plus a check of the real libraries' APIs | `pip install '.[voice-local]'`, download the Piper voices (command in `.env.example`), check `GET /channels` says `ready`, then listen |
 | ElevenLabs voice (`VOICE_TTS=elevenlabs`) | Needs an API key | Set `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` and `PUBLIC_BASE_URL`, listen on a call |
 | Clinician review of knowledge base, red-flag list, scoring rules and gold cases | Needs a clinician | [Clinical review kit](docs/review/clinical-review.md): fill the sheets in `docs/review/kit/`, then `python -m apps.eval.review_kit status` must say READY FOR SIGN-OFF; sign in `docs/dpia.md` §5 |
 | Independent held-out test set | H1–H20 share an author with the red-flag list; fallback keywords were added after 3 of them failed | [Independent test set kit](docs/review/independent-test-set.md): someone else fills `data/eval/independent_cases.csv`, then `python -m apps.eval.independent` (picked up by the report) |
@@ -115,7 +134,7 @@ apps/
   api/        FastAPI app, routes, middleware (auth, consent, audit)
   agents/     Orchestrator + 5 agents; shared/ holds config, schemas, LLM client, prompts, tools
   rag/        Embedder, indexer, retriever, reranker
-  channels/   Twilio voice/SMS, ASR/TTS
+  channels/   Channel layer: shared conversation core, messaging, speech engines, Twilio adapters
   eval/       Ragas, triage accuracy, conversation traces
   storage/    Encrypted Postgres storage: cipher, tables, key tools
 data/         Synthetic patients, knowledge base, gold eval cases

@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from datetime import timedelta
 
 from apps.agents.shared.schemas import Symptom, SymptomSet
-from apps.channels.twilio_sms import sms_segments
+from apps.channels.messaging import sms_segments
 from tests.integration.test_voice_sms_api import settings, twilio_app  # noqa: F401 (fixtures)
 
 

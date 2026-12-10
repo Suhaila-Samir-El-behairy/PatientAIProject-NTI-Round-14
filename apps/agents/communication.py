@@ -14,7 +14,7 @@ from apps.agents.base import Agent
 from apps.agents.shared import prompts
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.schemas import CommunicationOutput, SessionState
-from apps.channels.twilio_sms import SmsSender, sms_segments, to_e164
+from apps.channels.messaging import MessageSender, sms_segments, to_e164
 
 MAX_SEGMENTS = 2
 
@@ -36,7 +36,7 @@ class CommunicationAgent(Agent):
     tools = ["send_sms", "make_call", "tts_speak"]
     memory_scopes = ["session:rw"]
 
-    def __init__(self, sender: SmsSender, hospital_name: str | None = None, tz=None):
+    def __init__(self, sender: MessageSender, hospital_name: str | None = None, tz=None):
         self.sender = sender
         self.hospital_name = hospital_name or get_settings().pilot_hospital_name
         self.tz = tz

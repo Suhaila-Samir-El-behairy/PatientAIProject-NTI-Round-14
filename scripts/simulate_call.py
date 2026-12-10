@@ -96,7 +96,7 @@ def main() -> None:
             print(f"appointment {state.scheduling.appointment_id} at {state.scheduling.slot_start}")
         if state.escalation:
             print(f"page {state.escalation.page_id} status={state.escalation.status}")
-        for m in getattr(s.sms_sender, "messages", []):
+        for m in getattr(s.message_sender, "messages", []):
             print(f"SMS to {m['to']}: {m['body']}")
 
 

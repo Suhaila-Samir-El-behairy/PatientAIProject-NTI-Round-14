@@ -32,7 +32,7 @@ STRUCTURE = {
 
     # ----- apps/channels -----
     "apps/channels":         ["__init__.py", "twilio_voice.py",
-                              "twilio_sms.py", "asr_tts.py"],
+                              "twilio_sms.py", "speech.py"],
 
     # ----- apps/eval -----
     "apps/eval":             ["__init__.py", "ragas_eval.py",

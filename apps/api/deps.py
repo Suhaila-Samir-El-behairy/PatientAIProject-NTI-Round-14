@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
+from fastapi import Depends
+
 from apps.agents.communication import CommunicationAgent
 from apps.agents.escalation import EscalationAgent
 from apps.agents.history import HistoryAgent
@@ -16,8 +18,11 @@ from apps.agents.shared.pager import MockPager
 from apps.agents.shared.patients import DEFAULT_PATH as PATIENTS_SEED
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.triage import TriageAgent
-from apps.channels.asr_tts import AudioCache, get_synthesizer, get_transcriber
-from apps.channels.twilio_sms import SmsChannel, SmsSender, get_sms_sender
+from apps.channels.conversations import Conversations
+from apps.channels.messaging import MessageSender
+from apps.channels.registry import get_message_sender
+from apps.channels.speech import AudioCache, get_synthesizer, get_transcriber
+from apps.channels.twilio_sms import SmsChannel
 from apps.channels.twilio_voice import VoiceChannel
 from apps.rag.embedder import get_embedder
 from apps.rag.episodes import EpisodeIndex
@@ -31,7 +36,8 @@ class Services:
     store: InMemorySessionStore
     pager: MockPager
     calendar: MockCalendar
-    sms_sender: SmsSender
+    message_sender: MessageSender
+    conversations: Conversations
     voice: VoiceChannel
     sms: SmsChannel
     audio_cache: AudioCache
@@ -39,7 +45,7 @@ class Services:
 
 def build_services(calendar: MockCalendar | None = None, store: InMemorySessionStore | None = None,
                    sla_seconds: float | None = None, triage: TriageAgent | None = None,
-                   auto_ack_seconds: float | None = None, sms_sender: SmsSender | None = None) -> Services:
+                   auto_ack_seconds: float | None = None, message_sender: MessageSender | None = None) -> Services:
     import json
     from pathlib import Path
 
@@ -70,17 +76,18 @@ def build_services(calendar: MockCalendar | None = None, store: InMemorySessionS
                       auto_ack_seconds=auto_ack_seconds if auto_ack_seconds is not None
                       else settings.mock_pager_auto_ack_seconds)
     triage = triage or TriageAgent(ProtocolRetriever(build_index(client, embedder), embedder))
-    sms_sender = sms_sender or get_sms_sender()
+    message_sender = message_sender or get_message_sender()
     orchestrator = Orchestrator(
         repo, HistoryAgent(repo, episodes), triage, SchedulingAgent(calendar),
         EscalationAgent(pager, sla_seconds, on_update=store.update_escalation),
-        communication=CommunicationAgent(sms_sender, tz=calendar.tz),
+        communication=CommunicationAgent(message_sender, tz=calendar.tz),
     )
     audio_cache = AudioCache()
     voice = VoiceChannel(orchestrator, store, transcriber=get_transcriber(),
                          synthesizer=get_synthesizer(), audio_cache=audio_cache)
-    return Services(orchestrator, store, pager, calendar, sms_sender, voice,
-                    SmsChannel(orchestrator, store), audio_cache)
+    conversations = Conversations(orchestrator, store)
+    return Services(orchestrator, store, pager, calendar, message_sender, conversations, voice,
+                    SmsChannel(conversations), audio_cache)
 
 
 @lru_cache(maxsize=1)
@@ -100,8 +107,16 @@ def get_pager() -> MockPager:
     return get_services().pager
 
 
+def get_conversations(orchestrator: Orchestrator = Depends(get_orchestrator),
+                      store: InMemorySessionStore = Depends(get_session_store)) -> Conversations:
+    """Built from the two dependencies so a test that overrides either one is honoured."""
+    return Conversations(orchestrator, store)
+
+
 def get_voice_channel() -> VoiceChannel:
     return get_services().voice
+
+
 
 
 def get_sms_channel() -> SmsChannel:

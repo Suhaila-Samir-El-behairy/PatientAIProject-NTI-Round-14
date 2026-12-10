@@ -43,11 +43,17 @@ class Settings(BaseSettings):
     voice_name_en: str = "Polly.Joanna-Neural"
     voice_min_confidence: float = 0.4      # below this, ask the caller to repeat (unless red flag)
     voice_asr: str = "twilio"              # "twilio" (<Gather speech>) | "whisper" (<Record> + Whisper)
-    voice_tts: str = "twilio_say"          # "twilio_say" | "elevenlabs"
+    voice_tts: str = "twilio_say"          # "twilio_say" | "piper" | "edge" | "elevenlabs"
     whisper_model: str = "large-v3"
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = ""
     elevenlabs_model: str = "eleven_multilingual_v2"
+    # Free text-to-speech engines (apps/channels/speech.py)
+    piper_voices_dir: str = "data/voices"            # <voice>.onnx + <voice>.onnx.json
+    piper_voice_ar: str = "ar_JO-kareem-medium"      # Piper has no Egyptian voice yet
+    piper_voice_en: str = "en_US-lessac-medium"
+    edge_voice_ar: str = "ar-EG-SalmaNeural"         # Egyptian Arabic (ar-EG-ShakirNeural: male)
+    edge_voice_en: str = "en-US-JennyNeural"
     oncall_bridge_number: str = ""         # E.164; if set, emergency calls are bridged to it
 
     # Phase 5: hardening

@@ -45,7 +45,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: pip install -e ".[dev,postgres]"
+      # 3.13 also installs the free speech engines, so the API-drift checks in
+      # tests/unit/test_channels.py run against the real piper-tts and edge-tts.
+      - run: pip install -e ".[dev,postgres${{ matrix.python-version == '3.13' && ',voice-local' || '' }}]"
       # No API keys in CI: the LLM is mocked or the keyword fallback runs.
       - run: pytest -q
 

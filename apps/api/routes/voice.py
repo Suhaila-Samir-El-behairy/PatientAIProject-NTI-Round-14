@@ -6,7 +6,7 @@ from twilio.request_validator import RequestValidator
 
 from apps.agents.shared.config import get_settings
 from apps.api.deps import get_audio_cache, get_sms_channel, get_voice_channel
-from apps.channels.asr_tts import AudioCache
+from apps.channels.speech import AudioCache
 from apps.channels.twilio_sms import SmsChannel
 from apps.channels.twilio_voice import VoiceChannel
 
@@ -75,7 +75,7 @@ def voice_audio(audio_id: str, cache: AudioCache = Depends(get_audio_cache)) -> 
     audio = cache.get(audio_id)
     if audio is None:
         raise HTTPException(404, "Audio expired.")
-    return Response(content=audio, media_type="audio/mpeg")
+    return Response(content=audio.data, media_type=audio.media_type)
 
 
 @router.post("/sms/incoming")

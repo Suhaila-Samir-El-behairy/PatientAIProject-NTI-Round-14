@@ -2,7 +2,7 @@
 import httpx
 import pytest
 
-from apps.channels.asr_tts import AudioCache, ElevenLabsSynthesizer, WhisperTranscriber
+from apps.channels.speech import Audio, AudioCache, ElevenLabsSynthesizer, WhisperTranscriber
 
 
 async def test_elevenlabs_request_shape():
@@ -15,7 +15,7 @@ async def test_elevenlabs_request_shape():
     tts = ElevenLabsSynthesizer("key123", "voiceABC", "eleven_multilingual_v2",
                                 client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     audio = await tts.synthesize("أهلا بيك", "ar-EG")
-    assert audio == b"ID3fake-mp3"
+    assert audio == Audio(b"ID3fake-mp3", "audio/mpeg")
     assert seen["url"] == "https://api.elevenlabs.io/v1/text-to-speech/voiceABC" and seen["key"] == "key123"
     assert "eleven_multilingual_v2" in seen["body"].decode()
 
@@ -52,5 +52,5 @@ async def test_whisper_transcriber_with_fake_model():
 
 def test_audio_cache_evicts_oldest():
     cache = AudioCache(max_items=2)
-    a, b, c = cache.put(b"a"), cache.put(b"b"), cache.put(b"c")
-    assert cache.get(a) is None and cache.get(b) == b"b" and cache.get(c) == b"c"
+    a, b, c = (cache.put(Audio(x, "audio/wav")) for x in (b"a", b"b", b"c"))
+    assert cache.get(a) is None and cache.get(b).data == b"b" and cache.get(c).data == b"c"

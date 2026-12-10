@@ -33,6 +33,8 @@ postgres = [
 ]
 voice-local = [
   "faster-whisper>=1.0.0", # local Whisper ASR (VOICE_ASR=whisper); downloads the model on first use
+  "piper-tts>=1.9.0",      # free offline TTS (piper); voices downloaded separately
+  "edge-tts>=7.0.0",       # free online TTS with Egyptian-Arabic voices (edge)
 ]
 dev = [
   "pytest>=8.3.0",

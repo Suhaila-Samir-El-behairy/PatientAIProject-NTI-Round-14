@@ -16,7 +16,7 @@ from apps.agents.shared.pager import MockPager
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.shared.schemas import SymptomSet
 from apps.agents.triage import TriageAgent
-from apps.channels.twilio_sms import OutboxSmsSender
+from apps.channels.messaging import OutboxSender
 from apps.rag.embedder import HashingEmbedder
 from apps.rag.episodes import EpisodeIndex
 from apps.rag.indexer import build_index, get_client, load_protocols
@@ -144,7 +144,7 @@ def _hardening_defaults(monkeypatch, tmp_path):
 
 @pytest.fixture
 def sms_outbox():
-    return OutboxSmsSender()
+    return OutboxSender()
 
 
 @pytest.fixture

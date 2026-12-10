@@ -29,7 +29,7 @@ from twilio.twiml.voice_response import Gather, VoiceResponse
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.parsing import parse_phone
 from apps.agents.shared.schemas import Message, PatientRef, SessionState
-from apps.channels.asr_tts import AudioCache, Synthesizer, Transcriber
+from apps.channels.speech import AudioCache, Synthesizer, Transcriber
 
 if TYPE_CHECKING:
     from apps.agents.orchestrator import Orchestrator
@@ -240,7 +240,7 @@ class VoiceChannel:
         return str(resp)
 
     async def _speak(self, verb, state: SessionState, text_or_key: str, raw: bool = False) -> None:
-        """<Play> synthesized audio (VOICE_TTS=elevenlabs) or <Say> with Twilio's voice."""
+        """<Play> our synthesized audio (VOICE_TTS=piper/edge/elevenlabs) or <Say> with Twilio's voice."""
         lang = _lang(state)
         text = text_or_key if raw else _VOICE_KEYS[text_or_key][lang]
         s = get_settings()

@@ -13,3 +13,6 @@ dist/
 # per-user staff tokens (hashes only, still private)
 staff_users.json
 .staff_users.*
+
+# downloaded speech models (Piper voices)
+data/voices/

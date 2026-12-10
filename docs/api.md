@@ -17,6 +17,25 @@ Base URL (dev): `http://localhost:8000`. Interactive docs: `/docs` (Swagger) and
 {"status": "ok"}
 ```
 
+## `GET /channels`
+
+Which channels and speech engines this server has switched on. Never contains credentials, phone
+numbers or URLs.
+
+```json
+{
+  "channels": [{"name": "chat", "enabled": true, "endpoint": "POST /chat"}, ...],
+  "outbound_messages": {"provider": "outbox", "note": "messages are kept in memory (GET /admin/sms/outbox)"},
+  "speech_engines": [
+    {"name": "piper", "kind": "tts", "free": true, "offline": true, "installed": true,
+     "voices_missing": ["ar_JO-kareem-medium"], "ready": false}, ...
+  ]
+}
+```
+
+`ready` means the engine can be used now: installed, and for Piper its voices are downloaded, for ElevenLabs
+its key is set. Whisper downloads its model on first use; edge-tts needs internet.
+
 ## `POST /chat`
 
 One patient turn in the web chat. The first call starts a session; send the

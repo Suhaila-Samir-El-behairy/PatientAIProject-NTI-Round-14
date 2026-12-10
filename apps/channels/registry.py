@@ -1,0 +1,58 @@
+"""Which channels and engines this server runs, chosen from the settings.
+
+``describe()`` backs ``GET /channels``: what is switched on and which provider
+it uses. It never includes credentials, phone numbers or URLs.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from apps.agents.shared.config import Settings, get_settings
+from apps.channels.messaging import MessageSender, OutboxSender
+from apps.channels.speech import ENGINES, PiperSynthesizer
+
+
+def twilio_configured(s: Settings) -> bool:
+    return bool(s.twilio_account_sid and s.twilio_auth_token and s.twilio_phone_number)
+
+
+def get_message_sender(s: Settings | None = None) -> MessageSender:
+    """Real SMS through Twilio when it is configured; otherwise the in-memory outbox."""
+    s = s or get_settings()
+    if twilio_configured(s):
+        from apps.channels.twilio_sms import TwilioSmsSender
+        return TwilioSmsSender(s.twilio_account_sid, s.twilio_auth_token, s.twilio_phone_number)
+    return OutboxSender()
+
+
+def _engine_status(name: str, s: Settings) -> dict[str, Any]:
+    info = next(e for e in ENGINES if e.name == name)
+    out: dict[str, Any] = {"name": name, "kind": info.kind, "free": info.free, "offline": info.offline,
+                           "installed": info.installed()}
+    if name == "piper":
+        missing = PiperSynthesizer(voices_dir=s.piper_voices_dir).missing_voices()
+        out["voices_missing"] = missing
+        out["ready"] = out["installed"] and not missing
+    elif name == "elevenlabs":
+        out["ready"] = bool(s.elevenlabs_api_key and s.elevenlabs_voice_id)
+    else:
+        out["ready"] = out["installed"]    # whisper downloads its model on first use; edge needs internet
+    return out
+
+
+def describe(s: Settings | None = None) -> dict[str, Any]:
+    s = s or get_settings()
+    twilio = twilio_configured(s)
+    webhooks = twilio or s.allow_unsigned_webhooks
+    sms_provider = "twilio" if twilio else "outbox"
+    return {
+        "channels": [
+            {"name": "chat", "enabled": True, "endpoint": "POST /chat"},
+            {"name": "sms", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /sms/incoming"},
+            {"name": "voice", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /voice/incoming",
+             "speech_to_text": s.voice_asr, "text_to_speech": s.voice_tts},
+        ],
+        "outbound_messages": {"provider": sms_provider,
+                              "note": None if twilio else "messages are kept in memory (GET /admin/sms/outbox)"},
+        "speech_engines": [_engine_status(e.name, s) for e in ENGINES],
+    }

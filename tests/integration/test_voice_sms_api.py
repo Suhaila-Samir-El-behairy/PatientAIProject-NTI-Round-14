@@ -16,7 +16,8 @@ from apps.api.deps import (
     get_voice_channel,
 )
 from apps.api.main import app
-from apps.channels.asr_tts import AudioCache, Transcript
+from apps.channels.conversations import Conversations
+from apps.channels.speech import Audio, AudioCache, Transcript
 from apps.channels.twilio_sms import SmsChannel
 from apps.channels.twilio_voice import VoiceChannel
 from tests.conftest import STAFF_HEADERS
@@ -48,7 +49,7 @@ def twilio_app(make_orchestrator, store, pager, settings):
                              audio_cache=cache, fetch_audio=fetch_audio)
         app.dependency_overrides.update({
             get_orchestrator: lambda: orch, get_session_store: lambda: store, get_pager: lambda: pager,
-            get_voice_channel: lambda: voice, get_sms_channel: lambda: SmsChannel(orch, store),
+            get_voice_channel: lambda: voice, get_sms_channel: lambda: SmsChannel(Conversations(orch, store)),
             get_audio_cache: lambda: cache,
         })
         client = TestClient(app, headers=STAFF_HEADERS)
@@ -200,7 +201,7 @@ def test_elevenlabs_audio_is_played_and_served(twilio_app, settings, monkeypatch
 
     class FakeTTS:
         async def synthesize(self, text, language):
-            return b"MP3:" + text.encode()
+            return Audio(b"MP3:" + text.encode(), "audio/mpeg")
 
     client = twilio_app(synthesizer=FakeTTS())
     root = twiml(client.post("/voice/incoming", data={"CallSid": "CA8", "From": "+201000000001"}))
@@ -209,6 +210,21 @@ def test_elevenlabs_audio_is_played_and_served(twilio_app, settings, monkeypatch
     audio = client.get(url.removeprefix("https://patientai.example.org"))
     assert audio.headers["content-type"] == "audio/mpeg" and audio.content.startswith(b"MP3:")
     assert client.get("/voice/audio/nope").status_code == 404
+
+
+def test_free_piper_wav_is_served_as_wav(twilio_app, settings, monkeypatch):
+    monkeypatch.setattr(settings, "public_base_url", "https://patientai.example.org")
+
+    class FakePiper:
+        name = "piper"
+
+        async def synthesize(self, text, language):
+            return Audio(b"RIFF....WAVE", "audio/wav")
+
+    client = twilio_app(synthesizer=FakePiper())
+    root = twiml(client.post("/voice/incoming", data={"CallSid": "CA10", "From": "+201000000001"}))
+    audio = client.get(root.find("Gather/Play").text.removeprefix("https://patientai.example.org"))
+    assert audio.headers["content-type"] == "audio/wav" and audio.content.startswith(b"RIFF")
 
 
 def test_tts_failure_falls_back_to_say(twilio_app, settings, monkeypatch):

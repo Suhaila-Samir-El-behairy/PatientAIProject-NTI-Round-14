@@ -134,7 +134,7 @@ async def erase_patient(patient_id: str, orch: Orchestrator = Depends(get_orches
 @admin_router.get("/sms/outbox")
 async def sms_outbox(_: StaffUser = Depends(require("sms:read"))) -> list[dict]:
     """Dev/demo only: SMS 'sent' without Twilio credentials (incl. verification codes)."""
-    return list(getattr(get_services().sms_sender, "messages", []))
+    return list(getattr(get_services().message_sender, "messages", []))
 
 
 # --------------------------------------------------------------------------- #

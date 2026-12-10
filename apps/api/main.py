@@ -12,6 +12,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from apps.agents.shared.config import get_settings
 from apps.api.middleware.audit import AccessLogMiddleware
 from apps.api.routes import admin, chat, voice
+from apps.channels import registry
 from apps.observability.logging import configure_logging
 from apps.observability.metrics import REGISTRY
 
@@ -64,6 +65,12 @@ app.include_router(voice.router)
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/channels", tags=["channels"])
+def channels() -> dict:
+    """Which channels and speech engines are switched on, and their providers. No secrets."""
+    return registry.describe()
 
 
 @app.get("/metrics", include_in_schema=False)

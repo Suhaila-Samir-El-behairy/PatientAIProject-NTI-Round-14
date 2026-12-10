@@ -909,7 +909,8 @@ PatientAI/
 │   │       ├── prompts.py
 │   │       └── tools.py
 │   ├── rag/                      # embedder, indexer, retriever, reranker, episodes (patient memory)
-│   ├── channels/                 # twilio_voice.py, twilio_sms.py, asr_tts.py
+│   ├── channels/                 # conversations.py (shared core), messaging.py, speech.py, registry.py,
+│   │                             # twilio_voice.py, twilio_sms.py
 │   ├── observability/            # metrics.py (Prometheus), logging.py (redacted JSON), traces.py
 │   └── eval/                     # report.py, triage_accuracy.py, rag_eval.py, ragas_eval.py
 ├── data/
@@ -1017,7 +1018,7 @@ flowchart LR
 - **Voice set-ups.** Default `VOICE_ASR=twilio` / `VOICE_TTS=twilio_say`: Twilio recognises speech
   (`<Gather input="speech" language="ar-EG">`) and speaks with `<Say>`; nothing heavy runs on our server.
   Optional `VOICE_ASR=whisper` (record, then local faster-whisper) and `VOICE_TTS=elevenlabs`
-  (`<Play>` of synthesized audio) sit behind the `Transcriber` / `Synthesizer` interfaces in `apps/channels/asr_tts.py`.
+  (`<Play>` of synthesized audio) sit behind the `Transcriber` / `Synthesizer` interfaces in `apps/channels/speech.py`.
   A TTS failure falls back to `<Say>`; an ASR failure counts as silence.
 - **Voice channel** (`apps/channels/twilio_voice.py`) is a thin adapter: each webhook becomes one
   `Orchestrator.handle()` turn, so voice shares every rule of chat (consent, red flags, guardrails).
@@ -1033,6 +1034,21 @@ flowchart LR
 - **Not verified here** (checklist in the README): live Gemini extraction (no API key in dev), real SMS delivery, real Twilio calls, Twilio's Arabic recognition quality, the Arabic `<Say>` voice name,
   Whisper on real audio and ElevenLabs output. These need paid accounts; the tests cover our side of the
   contract with fakes and `scripts/simulate_call.py` replays a call end-to-end.
+
+### Channel layer (after Phase 5)
+
+The project now runs as a personal portfolio project, so every channel must also work without paid accounts.
+`apps/channels/` was split so that providers are interchangeable:
+
+| Module | Role |
+| --- | --- |
+| `conversations.py` | The shared core. `by_session` (the client holds the session id: web chat, the coming browser voice page) and `by_address` (the channel knows the sender: SMS number, Telegram chat id; one open session per sender, a new one after it ends). It locks the session, runs `Orchestrator.handle()` and saves. A failed turn is not saved. `Turn.summary()` is the client-facing result. |
+| `messaging.py` | `MessageSender` interface for outbound text (booking confirmations, one-time codes), `OutboxSender`, SMS segment counting, E.164. |
+| `speech.py` | `Transcriber` / `Synthesizer` interfaces and registries. Synthesizers return `Audio(data, media_type)`, so WAV (Piper) and MP3 (edge-tts, ElevenLabs) are both served correctly. |
+| `registry.py` | Picks providers from the settings; `describe()` backs `GET /channels` (no credentials, numbers or URLs). |
+| `twilio_sms.py`, `twilio_voice.py` | Twilio adapters. Voice keeps its own call lifecycle (greeting before the caller speaks, re-prompts, hang-up) but uses the same orchestrator and store. |
+
+Twilio calls can now use the free engines too (`VOICE_TTS=piper` or `edge`).
 
 
 ### Phase 5 implementation notes
