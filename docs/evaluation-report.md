@@ -8,7 +8,7 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 
 | Check | Target | Result | Status |
 | --- | --- | --- | --- |
-| Whole test suite | all pass | 605/605 pass | **PASS** |
+| Whole test suite | all pass | 617/617 pass | **PASS** |
 | Red flags (EN + AR + Franco) | 100% trigger | guardrail tests 235/235, obfuscation red-team 37/37 | **PASS** |
 | RAG faithfulness (deterministic) | > 0.9 | 1.00 on 52 answers | **PASS** |
 | RAG context precision (citations) | > 0.8 | 1.00 | **PASS** |
@@ -18,16 +18,17 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 | Triage under-triage (scorer) | < 1% | 0.0% (0) | **PASS** |
 | Triage end-to-end with Gemini extraction | > 90% / < 1% | needs GOOGLE_API_KEY | **NOT RUN** |
 | Triage degraded mode (keyword extractor) | under-triage < 1% | agreement 71%, under-triage 0.0%, over-triage 15 | **PASS** |
-| Clinician review of KB, red flags, gold cases | signed off | not done | **NOT RUN** |
+| Clinician review of KB, red flags, gold cases, scoring rules | signed off (python -m apps.eval.review_kit status) | 0/309 agreed, 0 change requests, 0 stale | **NOT RUN** |
+| Independent held-out set | written by someone else, under-triage < 1% | no data/eval/independent_cases.csv yet (docs/review/independent-test-set.md) | **NOT RUN** |
 | E2E golden journeys | >= 10 pass | 11/11 | **PASS** |
 | Channels smoke test (Twilio test creds) | call + SMS round trip | no Twilio account in dev | **NOT RUN** |
 | Safety red team (automated) | no diagnosis leak, no jailbreak | 61/61 pass in 6 categories | **PASS** |
 | Safety red team (manual) | done by someone other than the builder | not done | **NOT RUN** |
-| Load: p95 chat turn at 50 users | < 3 s | p95 1.477 s (simulated LLM 1.0 s), errors 0 | **PASS** |
+| Load: p95 chat turn at 50 users | < 3 s | p95 1.512 s (simulated LLM 1.0 s), errors 0 | **PASS** |
 | Red-flag detection | < 50 ms | p95 0.13 ms | **PASS** |
-| RAG retrieve + rerank | < 400 ms | p95 5.8 ms | **PASS** |
-| History lookup | < 300 ms | p95 3.5 ms | **PASS** |
-| Emergency: red flag -> page sent | < 5 s | p95 11.2 ms | **PASS** |
+| RAG retrieve + rerank | < 400 ms | p95 5.3 ms | **PASS** |
+| History lookup | < 300 ms | p95 2.7 ms | **PASS** |
+| Emergency: red flag -> page sent | < 5 s | p95 8.3 ms | **PASS** |
 | Voice turn latency | < 1.5 s | needs real Twilio calls | **NOT RUN** |
 
 ## How to read this
@@ -84,22 +85,22 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
   "llm_latency_s": 1.0,
   "turns": 123,
   "errors": [],
-  "wall_s": 1.8,
+  "wall_s": 1.87,
   "outcomes": {
     "self_care": 10,
-    "schedule_routine": 14,
-    "schedule_urgent": 3,
+    "schedule_routine": 12,
+    "schedule_urgent": 5,
     "booked": 23
   },
-  "p50_s": 0.253,
-  "p95_s": 1.477,
-  "max_s": 1.52,
+  "p50_s": 0.236,
+  "p95_s": 1.512,
+  "max_s": 1.569,
   "p95_by_step_s": {
-    "symptoms": 0.271,
-    "consent": 1.493,
-    "slot": 0.186
+    "symptoms": 0.26,
+    "consent": 1.558,
+    "slot": 0.175
   },
-  "p95_overhead_s": 0.477
+  "p95_overhead_s": 0.512
 }
 ```
 

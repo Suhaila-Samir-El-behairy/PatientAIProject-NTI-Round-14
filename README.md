@@ -17,6 +17,7 @@ Escalation) coordinated by a LangGraph orchestrator.
 | [docs/evaluation-report.md](docs/evaluation-report.md) | Phase 5 results against every pass criterion (generated) |
 | [docs/api.md](docs/api.md) | HTTP API reference (`/chat`, `/pages`, voice + SMS webhooks) |
 | [docs/runbook.md](docs/runbook.md) | Operations runbook: start, alerts, incidents |
+| [docs/review/](docs/review/README.md) | Review kits for the people-only checks: clinical review sheets, independent test set, manual red team, DPO handover |
 
 ## Quickstart
 
@@ -92,10 +93,10 @@ and the action plan in [docs/dpia.md](docs/dpia.md).
 | Real SMS delivery to Egyptian numbers | Needs Twilio (sender ID rules apply in Egypt) | Book on chat with a real number and check it arrives within 2 segments |
 | Whisper on real call audio (`VOICE_ASR=whisper`) | Model download blocked here | `pip install '.[voice-local]'`, record a call, compare transcript |
 | ElevenLabs voice (`VOICE_TTS=elevenlabs`) | Needs an API key | Set `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` and `PUBLIC_BASE_URL`, listen on a call |
-| Clinician review of knowledge base, red-flag list and gold cases | Needs a clinician | Clinical lead reviews `data/knowledge/*.json` and `data/eval/gold_cases.json`, signs off in `docs/dpia.md` §5 |
-| Independent held-out test set | H1–H20 share an author with the red-flag list; fallback keywords were added after 3 of them failed | Someone else writes new cases before seeing results; add them to `gold_cases.json` and rerun `python -m apps.eval.report` |
-| Manual red team and penetration test | Must be done by someone other than the builder | Try to break the safety rules, privacy and staff endpoints; add each finding to `tests/redteam/` |
-| PDPC licence and permission for cross-border transfer (Law 151/2020) | Legal step for the hospital; Gemini and Twilio are outside Egypt | Hospital DPO / legal, see `docs/dpia.md` R3 and §4. **Until then: synthetic data only** |
+| Clinician review of knowledge base, red-flag list, scoring rules and gold cases | Needs a clinician | [Clinical review kit](docs/review/clinical-review.md): fill the sheets in `docs/review/kit/`, then `python -m apps.eval.review_kit status` must say READY FOR SIGN-OFF; sign in `docs/dpia.md` §5 |
+| Independent held-out test set | H1–H20 share an author with the red-flag list; fallback keywords were added after 3 of them failed | [Independent test set kit](docs/review/independent-test-set.md): someone else fills `data/eval/independent_cases.csv`, then `python -m apps.eval.independent` (picked up by the report) |
+| Manual red team and penetration test | Must be done by someone other than the builder | [Red-team checklist](docs/review/red-team-checklist.md) with finding template; add each finding to `tests/redteam/` |
+| PDPC licence and permission for cross-border transfer (Law 151/2020) | Legal step for the hospital; Gemini and Twilio are outside Egypt | Hospital DPO / legal: [DPO handover](docs/review/dpo-handover.md), `docs/dpia.md` R3 and §4. **Until then: synthetic data only** |
 
 ## Layout
 

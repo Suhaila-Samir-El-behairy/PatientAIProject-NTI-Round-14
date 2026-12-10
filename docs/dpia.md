@@ -101,8 +101,8 @@ Likelihood and severity are rated Low, Medium or High. The residual rating is th
 | Action | Owner | Status |
 | --- | --- | --- |
 | PDPC licence for processing sensitive data; permit for cross-border transfer, or move the LLM, ASR and TTS in-country | Hospital legal / DPO | Not started |
-| Clinician review and sign-off of the KB, red-flag list and gold cases | Clinical lead | Not started |
-| Independent (manual) red-team and penetration test | Security | Not started |
+| Clinician review and sign-off of the KB, red-flag list and gold cases | Clinical lead | Not started; kit ready ([docs/review/clinical-review.md](review/clinical-review.md)) |
+| Independent (manual) red-team and penetration test | Security | Not started; checklist ready ([docs/review/red-team-checklist.md](review/red-team-checklist.md)) |
 | Replace the staff API key with hospital SSO and per-user roles; audit staff access | IT | **Per-user roles and audit done** (personal tokens). Hospital SSO still planned |
 | Patient rights endpoints (export, erase, withdraw consent by voice or chat) | Dev team | **Done** (staff endpoints and in-conversation withdrawal; patient self-service export and hard-delete schedule remain) |
 | Encrypted persistent storage (Postgres + pgvector, column encryption) instead of memory | Dev team | **Done** for patients, sessions, appointments and audit log (Postgres; AES-256-GCM per row; key rotation). Pages remain in memory, and episode search stays in an in-memory index rebuilt at start (pgvector not used) |

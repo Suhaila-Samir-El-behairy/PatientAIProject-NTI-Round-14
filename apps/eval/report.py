@@ -144,6 +144,21 @@ def build_report(args) -> tuple[list[list[str]], dict]:
     def ok(cond: bool) -> str:
         return PASS if cond else FAIL
 
+    from apps.eval import independent, review_kit
+    signed, review_line = review_kit.summary(review_kit.status())
+    clinician = ["Clinician review of KB, red flags, gold cases, scoring rules",
+                 "signed off (python -m apps.eval.review_kit status)",
+                 review_line, PASS if signed else NOT_RUN]
+    if independent.DEFAULT_PATH.exists():
+        ind_cases = independent.load_cases(independent.DEFAULT_PATH)
+        ind = asyncio.run(independent.evaluate(ind_cases))
+        indep = ["Independent held-out set (keyword mode, from patient text)", "under-triage < 1%",
+                 f"agreement {ind.agreement:.0%}, under-triage {ind.under_triage_rate:.1%}, n={ind.n}",
+                 ok(ind.under_triage_rate < 0.01) if ind.n else NOT_RUN]
+    else:
+        indep = ["Independent held-out set", "written by someone else, under-triage < 1%",
+                 f"no {independent.DEFAULT_PATH} yet (docs/review/independent-test-set.md)", NOT_RUN]
+
     rows = [
         ["Whole test suite", "all pass", f"{suite['total'] - suite['failed']}/{suite['total']} pass",
          ok(suite["failed"] == 0)],
@@ -167,7 +182,8 @@ def build_report(args) -> tuple[list[list[str]], dict]:
         ["Triage degraded mode (keyword extractor)", "under-triage < 1%",
          f"agreement {kw.agreement:.0%}, under-triage {kw.under_triage_rate:.1%}, over-triage {len(kw.over_triaged)}",
          ok(kw.under_triage_rate < 0.01)],
-        ["Clinician review of KB, red flags, gold cases", "signed off", "not done", NOT_RUN],
+        clinician,
+        indep,
         ["E2E golden journeys", ">= 10 pass", f"{e2e['total'] - e2e['failed']}/{e2e['total']}",
          ok(e2e["failed"] == 0 and e2e["total"] >= 10)],
         ["Channels smoke test (Twilio test creds)", "call + SMS round trip", "no Twilio account in dev", NOT_RUN],
