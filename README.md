@@ -1,6 +1,6 @@
 # PatientAI
 
-[![CI](https://github.com/Suhaila-Samir-El-behairy/PatientAIProject-NTI-Round-14/actions/workflows/ci.yml/badge.svg)](https://github.com/Suhaila-Samir-El-behairy/PatientAIProject-NTI-Round-14/actions/workflows/ci.yml)
+[![CI](https://github.com/Suhaila-Samir-El-behairy/PatientAI/actions/workflows/ci.yml/badge.svg)](https://github.com/Suhaila-Samir-El-behairy/PatientAI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A multi-agent, RAG-grounded, voice-and-chat hospital assistant. Egyptian-Arabic first.
