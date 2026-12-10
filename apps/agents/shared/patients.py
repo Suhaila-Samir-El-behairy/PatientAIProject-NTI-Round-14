@@ -46,12 +46,13 @@ class PatientRepository:
     def lookup(self, *, phone: str | None = None, patient_id: str | None = None,
                name: str | None = None) -> list[dict]:
         """Return identity-only records (id, name, phone, language)."""
+        live = [p for p in self._by_id.values() if not p.get("erased_at")]
         if patient_id:
-            hits = [self._by_id[patient_id]] if patient_id in self._by_id else []
+            hits = [p for p in live if p["patient_id"] == patient_id]
         elif phone:
-            hits = [p for p in self._by_id.values() if p["phone"] == phone]
+            hits = [p for p in live if p["phone"] == phone]
         elif name:
-            hits = [p for p in self._by_id.values() if p["name"].lower() == name.strip().lower()]
+            hits = [p for p in live if (p["name"] or "").lower() == name.strip().lower()]
         else:
             hits = []
         return [{k: p.get(k) for k in ("patient_id", "name", "phone", "language")} for p in hits]
@@ -87,6 +88,48 @@ class PatientRepository:
                         c["revoked_at"] = now
         self.audit.record(f"patient:{patient_id}", "consent_granted" if granted else "consent_denied",
                           input={"scope": scope})
+
+    def withdraw_consent(self, patient_id: str, scope: str = "clinical", *, by: str = "patient") -> bool:
+        """Revoke active consent for ``scope``. Returns False if there was none to revoke."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            p = self._by_id.get(patient_id)
+            active = [c for c in (p["consent"] if p else []) if c["scope"] == scope and not c.get("revoked_at")]
+            for c in active:
+                c["revoked_at"] = now
+        self.audit.record(f"{by}:{patient_id}" if by == "patient" else by, "consent_withdrawn",
+                          input={"patient_id": patient_id, "scope": scope}, output={"revoked": len(active)})
+        return bool(active)
+
+    # -- data subject rights (Law 151/2020: access, erasure) --------------- #
+    def exists(self, patient_id: str) -> bool:
+        p = self._by_id.get(patient_id)
+        return bool(p) and not p.get("erased_at")
+
+    def export(self, patient_id: str, *, by: str) -> dict:
+        """Everything held about the patient, for a subject access request (no consent needed)."""
+        if not self.exists(patient_id):
+            raise KeyError(patient_id)
+        record = copy.deepcopy(self._by_id[patient_id])
+        self.audit.record(by, "export_patient", tool="export", input={"patient_id": patient_id})
+        return record
+
+    def erase(self, patient_id: str, *, by: str) -> dict:
+        """Soft delete: keep only a tombstone (id, erasure time, consent log) and drop everything else.
+
+        The record can no longer be found by phone or name, so a new contact from the same
+        number starts a fresh file. The consent log stays as proof of what was agreed and when.
+        """
+        if not self.exists(patient_id):
+            raise KeyError(patient_id)
+        now = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            p = self._by_id[patient_id]
+            for c in p["consent"]:
+                c["revoked_at"] = c.get("revoked_at") or now
+            self._by_id[patient_id] = {"patient_id": patient_id, "erased_at": now, "consent": p["consent"]}
+        self.audit.record(by, "erase_patient", tool="erase", input={"patient_id": patient_id})
+        return {"patient_id": patient_id, "erased_at": now}
 
     # -- clinical (consent required) -------------------------------------- #
     def get_clinical(self, patient_id: str, *, agent: str = "history") -> dict:
@@ -125,4 +168,4 @@ class PatientRepository:
 
     def all_episodes(self) -> list[dict]:
         """For indexing only (internal, not exposed to agents)."""
-        return [{**e, "patient_id": p["patient_id"]} for p in self._by_id.values() for e in p["episodes"]]
+        return [{**e, "patient_id": p["patient_id"]} for p in self._by_id.values() for e in p.get("episodes", [])]

@@ -828,9 +828,9 @@ The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_ba
 | Auth (staff)             | OAuth 2.0 via hospital SSO                                  |
 | Auth (service-to-service) | mTLS or signed JWTs                                        |
 | Authorization            | RBAC: patient sees own data only, staff sees assigned only  |
-| Consent capture          | At first contact, stored in `consent_records`, revocable    |
-| Right to access          | Self-service API: `GET /patients/{id}/export`               |
-| Right to delete          | Soft delete + scheduled hard delete (legal-hold aware)      |
+| Consent capture          | At first contact, stored in the consent log, revocable by chat/SMS/voice phrase or staff endpoint |
+| Right to access          | Built (pilot): staff `GET /admin/patients/{id}/export` after reception checks identity; patient self-service later |
+| Right to delete          | Built (pilot): staff `DELETE /admin/patients/{id}`, soft delete with tombstone; scheduled hard delete and legal hold later |
 | Audit log                | Append-only, hash-chained (`prev_hash`), 5-year retention   |
 | PII in logs              | Redacted; raw text only in encrypted audit table            |
 | Secret management        | Environment variables via Doppler / Vault (not in code)     |

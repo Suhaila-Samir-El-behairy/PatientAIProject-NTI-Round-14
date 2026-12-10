@@ -44,6 +44,21 @@ class InMemorySessionStore:
     def sessions(self) -> list[SessionState]:
         return list(self._sessions.values())
 
+    def _drop(self, sid: str) -> None:
+        del self._sessions[sid]
+        self._touched.pop(sid, None)
+        self._escalations.pop(sid, None)
+        self._locks.pop(sid, None)
+        for k in [k for k, v in self._aliases.items() if v == sid]:
+            del self._aliases[k]
+
+    def forget_patient(self, patient_id: str) -> list[str]:
+        """Erasure: delete every stored session of one patient. Returns the deleted ids."""
+        dropped = [sid for sid, st in self._sessions.items() if st.patient.patient_id == patient_id]
+        for sid in dropped:
+            self._drop(sid)
+        return dropped
+
     def expire_idle(self, idle_seconds: float, purge_seconds: float, now: float | None = None) -> dict:
         """No orphan sessions: close sessions idle for ``idle_seconds`` (end_reason=timeout),
         and delete sessions untouched for ``purge_seconds`` (data minimisation).
@@ -56,12 +71,7 @@ class InMemorySessionStore:
                 continue
             esc_open = state.escalation is not None and state.escalation.status == "open"
             if idle >= purge_seconds and not esc_open:
-                del self._sessions[sid]
-                self._touched.pop(sid, None)
-                self._escalations.pop(sid, None)
-                self._locks.pop(sid, None)
-                for k in [k for k, v in self._aliases.items() if v == sid]:
-                    del self._aliases[k]
+                self._drop(sid)
                 purged.append(sid)
             elif idle >= idle_seconds and not state.end_session:
                 state.end_session, state.end_reason, state.pending_question = True, "timeout", None

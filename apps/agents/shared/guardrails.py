@@ -37,6 +37,7 @@ class GuardrailResult:
     red_flags: list[str] = field(default_factory=list)   # red-flag ids, e.g. ["chest_pain"]
     matched_phrases: list[str] = field(default_factory=list)
     wants_human: bool = False
+    withdraws_consent: bool = False   # "الغي موافقتي": Law 151 right to withdraw consent
 
     @property
     def is_emergency(self) -> bool:
@@ -49,6 +50,7 @@ class RedFlagDetector:
             flag: self._compile(langs) for flag, langs in config["red_flags"].items()
         }
         self._handoff = self._compile(config.get("handoff_human", {}))
+        self._withdraw = self._compile(config.get("withdraw_consent", {}))
 
     @property
     def red_flag_ids(self) -> list[str]:
@@ -84,7 +86,9 @@ class RedFlagDetector:
                     phrases.append(phrase)
                     break
         wants_human = any(pat.search(forms[form]) for _, pat, form in self._handoff)
-        return GuardrailResult(red_flags=flags, matched_phrases=phrases, wants_human=wants_human)
+        withdraws = any(pat.search(forms[form]) for _, pat, form in self._withdraw)
+        return GuardrailResult(red_flags=flags, matched_phrases=phrases, wants_human=wants_human,
+                               withdraws_consent=withdraws)
 
 
 def load_red_flag_config(path: str | Path | None = None) -> dict:

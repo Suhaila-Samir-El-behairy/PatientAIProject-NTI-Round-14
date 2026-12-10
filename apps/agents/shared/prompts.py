@@ -136,6 +136,13 @@ ORCHESTRATOR_MESSAGES: dict[str, dict[str, str]] = {
         "ar": ("مفيش مشكلة. من غير موافقتك مقدرش أقيّم الأعراض، بس الاستقبال يقدر يساعدك في التليفون. "
                "لو دي حالة طوارئ اتصل بـ ١٢٣. وتقدر تكلمنا تاني في أي وقت لو غيرت رأيك."),
     },
+    "consent_withdrawn": {
+        "en": ("Done: your consent is withdrawn. I won't read or use your medical file from now on, "
+               "and this conversation is closed. To get a copy of your data or to have it deleted, "
+               "contact our reception. If this is an emergency, call 123."),
+        "ar": ("تمام، الموافقة اتلغت. مش هقرا ولا هستخدم ملفك الطبي من دلوقتي، والمحادثة دي اتقفلت. "
+               "لو عايز نسخة من بياناتك أو عايز تمسحها كلم الاستقبال. لو دي حالة طوارئ اتصل بـ ١٢٣."),
+    },
     "propose_slots": {
         "en": "Here are the earliest available appointments:\n{options}\nReply with the number you want, or \"no\" if none suit you.",
         "ar": "دي أقرب المواعيد المتاحة:\n{options}\nابعت رقم الميعاد اللي يناسبك، أو \"لأ\" لو مفيش حاجة مناسبة.",

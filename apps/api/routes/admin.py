@@ -14,7 +14,8 @@ from pydantic import BaseModel
 
 from apps.agents.session_store import InMemorySessionStore
 from apps.agents.shared.pager import MockPager, UnknownPageError
-from apps.api.deps import get_pager, get_services, get_session_store
+from apps.agents.orchestrator import Orchestrator
+from apps.api.deps import get_orchestrator, get_pager, get_services, get_session_store
 from apps.api.middleware.auth import require_staff
 from apps.observability.traces import summarize
 
@@ -67,6 +68,55 @@ async def session_trace(session_id: str, store: InMemorySessionStore = Depends(g
     if state is None:
         raise HTTPException(404, "Unknown session")
     return summarize(state)
+
+
+# --------------------------------------------------------------------------- #
+# Data subject rights (Law 151/2020). In the pilot, reception checks the person's
+# identity first and then uses these; every call is in the audit log.
+# --------------------------------------------------------------------------- #
+class WithdrawRequest(BaseModel):
+    scope: str = "clinical"
+
+
+@admin_router.get("/patients/{patient_id}/export")
+async def export_patient(patient_id: str, orch: Orchestrator = Depends(get_orchestrator)) -> dict:
+    """Subject access request: everything held about the patient."""
+    try:
+        return orch.repo.export(patient_id, by="staff")
+    except KeyError:
+        raise HTTPException(404, "Unknown patient") from None
+
+
+@admin_router.post("/patients/{patient_id}/consent/withdraw")
+async def withdraw_consent(patient_id: str, req: WithdrawRequest | None = None,
+                           orch: Orchestrator = Depends(get_orchestrator)) -> dict:
+    repo = orch.repo
+    if not repo.exists(patient_id):
+        raise HTTPException(404, "Unknown patient")
+    scope = (req or WithdrawRequest()).scope
+    return {"patient_id": patient_id, "scope": scope,
+            "revoked": repo.withdraw_consent(patient_id, scope, by="staff")}
+
+
+@admin_router.delete("/patients/{patient_id}")
+async def erase_patient(patient_id: str, orch: Orchestrator = Depends(get_orchestrator),
+                        store: InMemorySessionStore = Depends(get_session_store)) -> dict:
+    """Erasure: soft-delete the record, its episode memory and its stored sessions.
+
+    Refused while one of the patient's emergencies is still open, so a page is never lost.
+    """
+    repo = orch.repo
+    if not repo.exists(patient_id):
+        raise HTTPException(404, "Unknown patient")
+    if any(st.patient.patient_id == patient_id and st.escalation and st.escalation.status == "open"
+           for st in store.sessions()):
+        raise HTTPException(409, "An escalation for this patient is still open; erase after it closes.")
+    result = repo.erase(patient_id, by="staff")
+    episodes = orch.history.episodes
+    if episodes is not None:
+        episodes.delete_patient(patient_id)
+    result["sessions_deleted"] = len(store.forget_patient(patient_id))
+    return result
 
 
 @admin_router.get("/sms/outbox")

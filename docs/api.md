@@ -102,6 +102,17 @@ Production plan: hospital SSO.
 | GET    | `/admin/sessions?active=true` | Session summaries (band, appointment, page, end reason); no message text |
 | GET    | `/admin/sessions/{id}/trace` | The agent decisions of one session, as readable lines (technical framework §10.1); no message text |
 | GET    | `/admin/sms/outbox`      | Dev/demo: SMS "sent" without Twilio credentials (verification codes, confirmations) |
+| GET    | `/admin/patients/{id}/export` | Subject access request: the whole record (identity, clinical, consent log, episodes). 404 if unknown or erased |
+| POST   | `/admin/patients/{id}/consent/withdraw` | Optional body `{"scope": "clinical"}`. Returns `{"revoked": true}` or `false` if none was active |
+| DELETE | `/admin/patients/{id}` | Erasure: soft delete (tombstone keeps id, erasure time and consent log), episode memory and stored sessions removed. **409** while one of the patient's pages is still open |
+
+Every data-rights call is written to the hash-chained audit log with actor `staff`.
+Reception must check the person's identity before calling them.
+
+Patients can also withdraw consent themselves by chat, SMS or voice ("الغي موافقتي",
+"withdraw my consent", "alghy mowaf2ty"; phrases in `data/knowledge/red_flags.json` →
+`withdraw_consent`). This works at any step, even after the session ended. A red flag in the
+same message wins: the emergency is handled first.
 
 ## Monitoring
 

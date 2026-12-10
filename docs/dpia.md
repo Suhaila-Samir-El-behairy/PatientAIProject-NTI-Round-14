@@ -72,7 +72,7 @@ Patients and their companions who contact the hospital by web chat, phone or SMS
 | Accuracy | The patient record is the source of truth. The assistant does not edit clinical history. |
 | Storage limitation | <ul><li>Idle sessions are closed after 30 min and **deleted after 24 h** from the session store.</li><li>The audit log keeps hashes for 5 years (planned retention).</li><li>The SMS outbox exists only in development.</li></ul> |
 | Integrity and confidentiality | <ul><li>TLS everywhere.</li><li>Signed Twilio webhooks.</li><li>A staff API key now, and SSO is planned.</li><li>Phone verification before a file is opened.</li><li>A hash-chained audit log.</li><li>Rate limiting.</li></ul> |
-| Data subject rights | <ul><li>**Withdraw consent:** planned, by saying it to the assistant or through reception. The consent log supports revocation.</li><li>**Access and erasure:** `GET /patients/{id}/export` and soft delete are planned for production; in the pilot, reception does this.</li></ul> |
+| Data subject rights | <ul><li>**Withdraw consent:** built. The patient says it to the assistant at any step (chat, SMS or voice, Arabic, English or Franco-Arabic), or reception uses `POST /admin/patients/{id}/consent/withdraw`. The loaded profile is dropped and the session closes.</li><li>**Access:** built. Reception uses `GET /admin/patients/{id}/export` after checking identity.</li><li>**Erasure:** built as a soft delete (`DELETE /admin/patients/{id}`). Only a tombstone (id, erasure time, consent log) is kept, and episode memory and stored sessions are removed. Erasure is refused while a page is open. A scheduled hard delete and the legal-hold rules for medical records still need the DPO's decision.</li><li>Every call is audited.</li></ul> |
 | Transparency | <ul><li>The consent question explains what is used, why, and that the patient can withdraw.</li><li>Every triage answer says it is not a diagnosis.</li><li>The voice greeting says the assistant is automated, not a doctor.</li></ul> |
 
 ## 3. Risk assessment
@@ -102,7 +102,7 @@ Likelihood and severity are rated Low, Medium or High. The residual rating is th
 | Clinician review and sign-off of the KB, red-flag list and gold cases | Clinical lead | Not started |
 | Independent (manual) red-team and penetration test | Security | Not started |
 | Replace the staff API key with hospital SSO and per-user roles; audit staff access | IT | Planned |
-| Patient rights endpoints (export, erase, withdraw consent by voice or chat) | Dev team | Planned |
+| Patient rights endpoints (export, erase, withdraw consent by voice or chat) | Dev team | **Done** (staff endpoints and in-conversation withdrawal; patient self-service export and hard-delete schedule remain) |
 | Encrypted persistent storage (Postgres + pgvector, column encryption) instead of memory | Dev team | Planned |
 | Data processing agreements with Google, Twilio and ElevenLabs | Hospital legal | Not started |
 | Retention schedule for audit logs and recordings approved by the DPO | DPO | Not started |

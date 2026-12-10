@@ -311,5 +311,30 @@
       "عايز اكلم موظف",
       "حد حقيقي"
     ]
+  },
+  "withdraw_consent": {
+    "en": [
+      "withdraw my consent",
+      "withdraw consent",
+      "revoke my consent",
+      "revoke consent",
+      "cancel my consent",
+      "stop using my data",
+      "don't use my data anymore"
+    ],
+    "ar": [
+      "الغي الموافقه",
+      "الغي موافقتي",
+      "الغاء الموافقه",
+      "اسحب الموافقه",
+      "اسحب موافقتي",
+      "بطلوا تستخدموا بياناتي",
+      "متستخدموش بياناتي"
+    ],
+    "franco": [
+      "alghy el mowaf2a",
+      "alghy mowaf2ty",
+      "es7ab el mowaf2a"
+    ]
   }
 }

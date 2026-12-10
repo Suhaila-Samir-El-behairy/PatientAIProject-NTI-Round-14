@@ -30,6 +30,10 @@ class EpisodeIndex:
             metadatas=[{"patient_id": e["patient_id"], "date": e["date"]} for e in episodes],
         )
 
+    def delete_patient(self, patient_id: str) -> None:
+        """Erasure: drop every episode of one patient from the index."""
+        self.collection.delete(where={"patient_id": patient_id})
+
     def search(self, patient_id: str, query: str, top_k: int = 5) -> list[dict]:
         res = self.collection.query(
             query_embeddings=[self.embedder.embed_query(query or "visit")],

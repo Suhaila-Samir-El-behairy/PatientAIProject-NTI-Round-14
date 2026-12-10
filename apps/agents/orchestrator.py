@@ -125,7 +125,7 @@ class Orchestrator:
             "history": self._history, "triage": self._triage, "self_care": self._self_care,
             "schedule": self._schedule, "escalate": self._escalate, "emergency": self._emergency,
             "handoff": self._handoff, "refuse": self._refuse, "confirm": self._confirm,
-            "ended": self._ended,
+            "ended": self._ended, "withdraw": self._withdraw,
         }
         g = StateGraph(SessionState)
         for name, fn in nodes.items():
@@ -138,9 +138,11 @@ class Orchestrator:
 
     def _route_turn(self, state: SessionState) -> str:
         """Entry router: safety checks first, then resume at the current step."""
+        scan = self.detector.scan(_last_user_text(state))
+        if scan.withdraws_consent and not scan.is_emergency:
+            return "withdraw"             # honoured at any step, even after the session ended
         if state.end_session:
             return "ended"
-        scan = self.detector.scan(_last_user_text(state))
         if scan.is_emergency:
             return "emergency"
         if scan.wants_human:
@@ -451,6 +453,20 @@ class Orchestrator:
         state.end_session = True
         state.end_reason = "consent_denied"
         return self._goto(state, None, "consent denied: end session")
+
+    async def _withdraw(self, state: SessionState) -> dict:
+        """Law 151: the patient can withdraw consent at any time, by chat, SMS or voice."""
+        pid = state.patient.patient_id
+        revoked = self.repo.withdraw_consent(pid) if pid else False
+        state.patient.consent_granted = False
+        state.patient.consent_scope = []
+        state.history = None              # stop using the clinical profile already loaded
+        self._say(state, "consent_withdrawn")
+        state.pending_question = None
+        state.current_step = "end"
+        state.end_session = True
+        state.end_reason = "consent_withdrawn"
+        return self._goto(state, None, f"consent withdrawn ({'revoked' if revoked else 'none on record'})")
 
     async def _confirm(self, state: SessionState) -> dict:
         booked = state.scheduling is not None and state.scheduling.status == "booked"

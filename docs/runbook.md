@@ -56,6 +56,9 @@ Every request needs the header `X-Staff-Key: $STAFF_API_KEY`.
 | Active sessions | `GET /admin/sessions?active=true` |
 | What happened in a session (decisions only, no message text) | `GET /admin/sessions/{id}/trace` |
 | SMS sent without Twilio (development: codes, confirmations) | `GET /admin/sms/outbox` |
+| Patient asks for a copy of their data (check identity first) | `GET /admin/patients/{id}/export` |
+| Patient withdraws consent through reception | `POST /admin/patients/{id}/consent/withdraw` |
+| Patient asks to be deleted (check identity first) | `DELETE /admin/patients/{id}`. Returns 409 while their emergency page is open; retry after it closes |
 
 ## 4. Alerts and what to do
 
