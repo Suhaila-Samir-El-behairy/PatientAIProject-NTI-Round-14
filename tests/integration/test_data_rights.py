@@ -95,7 +95,7 @@ def test_export_returns_whole_record_and_is_audited(api):
     assert r.status_code == 200
     body = r.json()
     assert body["patient_id"] == AHMED and body["episodes"] and body["consent"]
-    assert any(e.action == "export_patient" and e.actor == "staff" for e in orch.repo.audit.entries)
+    assert any(e.action == "export_patient" and e.actor == "staff:break-glass" for e in orch.repo.audit.entries)
 
 
 def test_rights_endpoints_need_staff_key(api):

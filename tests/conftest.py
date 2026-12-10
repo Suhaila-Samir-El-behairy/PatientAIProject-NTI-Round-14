@@ -126,15 +126,20 @@ STAFF_HEADERS = {"X-Staff-Key": STAFF_KEY}
 
 
 @pytest.fixture(autouse=True)
-def _hardening_defaults(monkeypatch):
-    """Staff API on with a test key; chat rate limit off unless a test turns it on."""
+def _hardening_defaults(monkeypatch, tmp_path):
+    """Staff API on with a test break-glass key and no staff users file (tests that need
+    per-user tokens write one); chat rate limit off unless a test turns it on."""
     from apps.agents.shared.config import get_settings
+    from apps.api.middleware.auth import auth_failures
     from apps.api.middleware.rate_limit import chat_limiter
     monkeypatch.setattr(get_settings(), "staff_api_key", STAFF_KEY)
+    monkeypatch.setattr(get_settings(), "staff_users_path", str(tmp_path / "staff_users.json"))
     monkeypatch.setattr(get_settings(), "rate_limit_per_minute", 0)
     chat_limiter.reset()
+    auth_failures.reset()
     yield
     chat_limiter.reset()
+    auth_failures.reset()
 
 
 @pytest.fixture

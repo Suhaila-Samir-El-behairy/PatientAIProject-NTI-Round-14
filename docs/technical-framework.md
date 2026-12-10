@@ -825,9 +825,9 @@ The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_ba
 | Encryption at rest       | Postgres disk encryption + column encryption for clinical fields, encrypted vector store volume |
 | Encryption in transit    | TLS 1.3 everywhere                                          |
 | Auth (patient)           | Phone OTP, 5-min TTL                                        |
-| Auth (staff)             | OAuth 2.0 via hospital SSO                                  |
+| Auth (staff)             | Pilot: personal tokens (hashed, rotatable) per staff member; production: OAuth 2.0 via hospital SSO |
 | Auth (service-to-service) | mTLS or signed JWTs                                        |
-| Authorization            | RBAC: patient sees own data only, staff sees assigned only  |
+| Authorization            | RBAC built: clinician / reception / admin permissions per endpoint, audited by name; "staff sees assigned only" comes with SSO |
 | Consent capture          | At first contact, stored in the consent log, revocable by chat/SMS/voice phrase or staff endpoint |
 | Right to access          | Built (pilot): staff `GET /admin/patients/{id}/export` after reception checks identity; patient self-service later |
 | Right to delete          | Built (pilot): staff `DELETE /admin/patients/{id}`, soft delete with tombstone; scheduled hard delete and legal hold later |

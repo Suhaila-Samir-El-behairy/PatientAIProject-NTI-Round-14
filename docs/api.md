@@ -88,19 +88,31 @@ curl -s localhost:8000/chat -H 'content-type: application/json' \
 
 ## Staff: pager (`/pages`) and admin (`/admin`)
 
-Every staff call needs the header `X-Staff-Key: <STAFF_API_KEY>`:
-- a missing or wrong key returns **401**;
-- if `STAFF_API_KEY` is unset, these endpoints are off and return **403**.
+Every staff call needs the header `X-Staff-Key: <your personal token>`. Tokens and roles are managed with
+`python scripts/staff_users.py` (see `docs/runbook.md` §3):
+- a missing or wrong token returns **401**; after 10 wrong tokens in a minute from one IP, **429** for that minute;
+- a role without the endpoint's permission returns **403** (and an audit entry `staff_access_denied`);
+- with no staff users and no `STAFF_API_KEY`, the staff API is off and returns **403**;
+- `STAFF_API_KEY`, if set, is a break-glass **admin** token (audited as `staff:break-glass`). Leave it empty once users exist.
 
-Production plan: hospital SSO.
+Every staff call is written to the hash-chained audit log as `staff:<name>`.
+Production plan: hospital SSO mapped to the same roles.
+
+| Role | Can |
+| --- | --- |
+| `clinician` | Read pages, acknowledge pages **as themselves** (their roster `contact_id`), read session summaries and traces |
+| `reception` | Read pages, read session summaries and traces, patient data requests (export, withdraw consent, erase) |
+| `admin` | Everything, including the SMS outbox, the staff list, and acknowledging for another contact |
 
 | Method | Path                     | Purpose                                                   |
 | ------ | ------------------------ | --------------------------------------------------------- |
 | GET    | `/pages?status=open`     | List pages (`open`, `acknowledged`, `unacknowledged`, `queued`) with SBAR summary and attempts |
 | GET    | `/pages/{page_id}`       | One page                                                   |
-| POST   | `/pages/{page_id}/ack`   | Body `{"contact_id": "D011"}`. Only contacts on that page's chain (403 otherwise) |
+| POST   | `/pages/{page_id}/ack`   | No body needed: a clinician acknowledges as their own `contact_id`. Admins may send `{"contact_id": "D011"}`. Only contacts on that page's chain (403 otherwise) |
 | GET    | `/admin/sessions?active=true` | Session summaries (band, appointment, page, end reason); no message text |
 | GET    | `/admin/sessions/{id}/trace` | The agent decisions of one session, as readable lines (technical framework §10.1); no message text |
+| GET    | `/admin/me`              | Who the token belongs to: name, role, roster id, permissions |
+| GET    | `/admin/staff`           | Admin: staff users (names, roles, roster ids; never tokens or hashes) |
 | GET    | `/admin/sms/outbox`      | Dev/demo: SMS "sent" without Twilio credentials (verification codes, confirmations) |
 | GET    | `/admin/patients/{id}/export` | Subject access request: the whole record (identity, clinical, consent log, episodes). 404 if unknown or erased |
 | POST   | `/admin/patients/{id}/consent/withdraw` | Optional body `{"scope": "clinical"}`. Returns `{"revoked": true}` or `false` if none was active |

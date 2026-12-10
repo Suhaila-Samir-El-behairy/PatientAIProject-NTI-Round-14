@@ -6,7 +6,8 @@ Alert names below match `infra/prometheus/alerts.yml`.
 ## 1. Start, stop, check
 
 ```bash
-cp .env.example .env            # fill GOOGLE_API_KEY, STAFF_API_KEY, Twilio settings
+cp .env.example .env            # fill GOOGLE_API_KEY, Twilio settings
+python scripts/staff_users.py add it.admin admin   # first staff user; token is printed once
 docker compose up -d --build    # API on :8000
 docker compose --profile observability up -d   # + Prometheus :9090, Grafana :3000
 curl -s localhost:8000/health   # {"status":"ok"}
@@ -24,7 +25,7 @@ pip install -e ".[dev]" && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
 
 1. `pytest` is green.
 2. `python -m apps.eval.report` shows no FAIL.
-3. `STAFF_API_KEY` is set and long and random: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+3. Every staff member has their own user (`python scripts/staff_users.py list`). Leavers are disabled. `STAFF_API_KEY` (break-glass admin) is empty, or long, random and kept sealed.
 4. `ALLOW_UNSIGNED_WEBHOOKS=false`.
 5. `/metrics` and the staff endpoints are reachable only from the hospital network. Restrict them at the reverse proxy.
 6. Twilio console webhooks point to `PUBLIC_BASE_URL` (see README).
@@ -37,7 +38,8 @@ pip install -e ".[dev]" && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
 | --- | --- | --- |
 | `GOOGLE_API_KEY` | | Without it, triage runs on the keyword fallback (degraded mode) |
 | `SYMPTOM_EXTRACTOR` | `auto` | `auto` = Gemini with keyword fallback; `llm`; `keyword` |
-| `STAFF_API_KEY` | | Empty = `/pages` and `/admin` disabled |
+| `STAFF_USERS_PATH` | `staff_users.json` | Per-user tokens (hashed) and roles; manage with `scripts/staff_users.py` |
+| `STAFF_API_KEY` | | Break-glass admin token. Empty plus no users = staff API off |
 | `CHAT_PHONE_VERIFICATION` | `true` | SMS code before a chat user's file is opened. Never `false` with real data |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Per client IP, `/chat` only; `0` = off |
 | `SESSION_IDLE_MINUTES` | `30` | Idle sessions are closed, then deleted after 24 h |
@@ -47,12 +49,26 @@ pip install -e ".[dev]" && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
 
 ## 3. Staff tools
 
-Every request needs the header `X-Staff-Key: $STAFF_API_KEY`.
+Every request needs the header `X-Staff-Key: <your personal token>`.
+
+**Staff users.** Each person gets their own token, and actions are audited under their name.
+
+```bash
+python scripts/staff_users.py add dr.amira clinician --contact D011   # roster id from data/synthetic/doctors.json
+python scripts/staff_users.py add sara reception
+python scripts/staff_users.py list
+python scripts/staff_users.py rotate sara      # lost or leaked token
+python scripts/staff_users.py disable sara     # leaver (name kept for the audit trail)
+```
+
+The token is printed once; give it to the person privately. Changes apply without a restart.
+Clinicians acknowledge pages as themselves, reception handles patient data requests, and admins can do everything.
 
 | What | Call |
 | --- | --- |
 | Open pages | `GET /pages?status=open` |
-| Acknowledge a page | `POST /pages/{id}/ack` with body `{"contact_id": "D011"}` |
+| Acknowledge a page | `POST /pages/{id}/ack` with your own token (no body) |
+| Check who a token is | `GET /admin/me` |
 | Active sessions | `GET /admin/sessions?active=true` |
 | What happened in a session (decisions only, no message text) | `GET /admin/sessions/{id}/trace` |
 | SMS sent without Twilio (development: codes, confirmations) | `GET /admin/sms/outbox` |
@@ -105,7 +121,8 @@ Every request needs the header `X-Staff-Key: $STAFF_API_KEY`.
 
 | Task | How |
 | --- | --- |
-| Rotate `STAFF_API_KEY` | Set a new value in `.env`, run `docker compose up -d`, and share it with staff |
+| New staff member, leaver, lost token | `scripts/staff_users.py add` / `disable` / `rotate` (no restart) |
+| Use the break-glass key | Only when no admin can log in. Set `STAFF_API_KEY`, restart, do the fix, then clear it and restart. Every use shows as `staff:break-glass` in the audit log |
 | Rotate `TWILIO_AUTH_TOKEN` | Rotate it in the Twilio console, update `.env` and restart. Old webhook signatures fail until the restart |
 | Update the knowledge base or red flags | Edit `data/knowledge/*.json`, then run `pytest` and `python -m apps.eval.report` (no FAIL allowed). Get clinician sign-off, then restart |
 | Update the doctor roster or on-call chain | Edit `data/synthetic/doctors.json` and restart |

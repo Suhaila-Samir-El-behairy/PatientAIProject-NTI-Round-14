@@ -9,3 +9,7 @@ venv/
 build/
 dist/
 .ruff_cache/
+
+# per-user staff tokens (hashes only, still private)
+staff_users.json
+.staff_users.*

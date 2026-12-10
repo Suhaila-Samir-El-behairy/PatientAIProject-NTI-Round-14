@@ -30,6 +30,16 @@ class RateLimiter:
         hits.append(now)
         return True
 
+    def count(self, key: str, now: float | None = None) -> int:
+        """Hits for ``key`` in the current window, without adding one."""
+        now = time.monotonic() if now is None else now
+        hits = self._hits.get(key)
+        if not hits:
+            return 0
+        while hits and now - hits[0] >= self.window:
+            hits.popleft()
+        return len(hits)
+
     def reset(self) -> None:
         self._hits.clear()
 
