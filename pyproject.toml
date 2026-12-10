@@ -33,6 +33,7 @@ postgres = [
 ]
 voice-local = [
   "faster-whisper>=1.0.0", # local Whisper ASR (VOICE_ASR=whisper); downloads the model on first use
+  "av<19",                 # faster-whisper 1.2 passes metadata_errors, which av 19 removed
   "piper-tts>=1.9.0",      # free offline TTS (piper); voices downloaded separately
   "edge-tts>=7.0.0",       # free online TTS with Egyptian-Arabic voices (edge)
 ]
@@ -52,6 +53,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["apps*"]
+
+[tool.setuptools.package-data]
+"apps.web" = ["*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -10,6 +10,11 @@ by a LangGraph orchestrator.
 PatientAI is my individual project. It began as my project for the NTI diploma (Round 14),
 and I keep developing it on my own.
 
+![The voice page: a spoken Arabic message, phone verification with the SMS code, triage, and an urgent booking](docs/media/voice-demo.gif)
+
+*The browser voice page in Arabic. Real speech recognition (Whisper) and speech synthesis (Piper) run
+on a CPU; no paid service is used. Recorded with Chromium playing a recording as the microphone.*
+
 > [!WARNING]
 > **Not a medical device. Demonstration only.** PatientAI does not diagnose or give
 > medical advice, and it has not been validated by clinicians. It runs on **synthetic data
@@ -51,6 +56,17 @@ Or with Docker (one command, no `.env` or API key needed; it runs in keyword mod
 docker compose up --build
 ```
 
+### Talk to it in the browser
+
+Open **http://localhost:8000/voice-web**, hold the button and speak (Egyptian Arabic or English), or type.
+It runs on free engines on your own machine: Whisper hears you and Piper answers. The first spoken turn
+downloads the models once (Whisper `small` and a Piper voice, about 0.5 GB). Docker includes them; without
+Docker run `pip install -e '.[voice-local]'` first. The microphone needs `localhost` or https.
+
+In the demo, SMS is not really sent. With `DEMO_SHOW_SMS=true` (on in `docker compose`) the page shows the
+messages "sent" to the number you gave, such as the 6-digit code, so you can finish the whole journey. Try
+`01000000001` (Ahmed, a returning synthetic patient).
+
 Health check: `GET http://localhost:8000/health`
 
 ### Try a phone call without a phone
@@ -69,7 +85,7 @@ guardrails behave the same everywhere. `GET /channels` lists what this server ha
 | --- | --- | --- |
 | Web chat (`POST /chat`) | Done | Free |
 | Twilio SMS and phone calls | Done (needs a Twilio account) | Paid |
-| Browser voice page | Next (Phase 2) | Free |
+| Browser voice page (`GET /voice-web`) | Done | Free |
 | Telegram bot | Planned (Phase 3) | Free |
 
 Speech engines (`apps/channels/speech.py`): **Whisper** (free, offline) for speech-to-text; for
@@ -96,6 +112,7 @@ Install the free ones with `pip install '.[voice-local]'`.
 | 5. Eval + Hardening | Done: evaluation report for every pass criterion ([results](docs/evaluation-report.md)), held-out gold cases (52 total, 98% agreement, 0 under-triage), offline RAG eval, automated red team (61 cases, 6 categories) and the fixes it drove (Franco-Arabic and paraphrased red flags, overdose category, prescription/dose guardrail, SMS code before opening a chat patient's file), keyword fallback when the LLM is down, slot holds for concurrent patients, staff API key (now per-user tokens with roles), rate limit, idle-session expiry, Prometheus metrics + Grafana dashboard + alerts, redacted JSON logs, staff session traces, load test (p95 1.4 s at 50 users), DPIA, runbook, demo script |
 | After Phase 5 | Prometheus run against the live API; patient data rights (withdraw consent in conversation, export, erasure); per-user staff accounts with roles; **encrypted persistent storage** (`DATABASE_URL`: Postgres, AES-256-GCM per row, key rotation, conversations and bookings survive restarts; tested on Postgres 16) |
 | Portfolio 1. Channel layer | Done: every channel goes through one conversation core (`apps/channels/conversations.py`); outbound messages behind one `MessageSender` interface; speech engines in one registry, with **free** engines added (Piper offline TTS, edge-tts with Egyptian-Arabic voices) next to Whisper and ElevenLabs; `GET /channels` shows what is switched on. Twilio is now one adapter among others |
+| Portfolio 2. Browser voice page | Done: `GET /voice-web`, hold-to-talk (or tap, or keyboard) in Arabic (RTL) and English, Whisper speech-to-text and Piper text-to-speech on a CPU, re-asks on silence or unclear speech (red flags are acted on anyway), typing fallback, the browser's own voice if synthesis fails, live triage band, booking and page cards, per-step timings, demo SMS inbox. Checked in Chromium with a real recording as the microphone, desktop and phone layouts |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 > Still **not done**: clinician sign-off, a manual red team, and the PDPC licence and cross-border
@@ -120,7 +137,10 @@ and the action plan in [docs/dpia.md](docs/dpia.md).
 | Arabic `<Say>` voice `Google.ar-XA-Wavenet-B` | Voice names vary by Twilio account | Twilio console → Voice → Text-to-speech; change `VOICE_NAME_AR` if needed |
 | Real SMS delivery to Egyptian numbers | Needs Twilio (sender ID rules apply in Egypt) | Book on chat with a real number and check it arrives within 2 segments |
 | Whisper on real call audio (`VOICE_ASR=whisper`) | Model download blocked here | `pip install '.[voice-local]'`, record a call, compare transcript |
-| Free voices on real audio: Piper (`VOICE_TTS=piper`) and edge-tts (`VOICE_TTS=edge`) | Hugging Face (Piper voices) and the edge-tts service are blocked here; tests use fakes plus a check of the real libraries' APIs | `pip install '.[voice-local]'`, download the Piper voices (command in `.env.example`), check `GET /channels` says `ready`, then listen |
+| Voice page with **human** speakers and real microphones | **Run with synthesized speech only** (2026-12-10): Piper speaks a sentence, Whisper `small` hears it back (`PATIENTAI_TEST_REAL_SPEECH=1 pytest tests/integration/test_real_speech.py` passes; Arabic had one small word error in manual runs), and Chromium played recordings as the microphone through the real page. Egyptian-Arabic accents, background noise and real microphones are untested | Open `/voice-web`, ask several people to speak typical sentences, compare the "heard" text; tune `WHISPER_MODEL` (`medium` or `large-v3` with a GPU) and `VOICE_MIN_CONFIDENCE` |
+| Voice page turn latency on other hardware | Measured here on a CPU: speech-to-text 1.8–3.6 s, agents under 0.1 s, speech 0.2–2 s depending on reply length | Read the timings panel on the page |
+| edge-tts voices (`VOICE_TTS=edge` / `WEB_VOICE_TTS=edge`) | edge-tts streams over a WebSocket, which this environment's proxy does not support | On your own machine set `WEB_VOICE_TTS=edge`, listen to the Egyptian voice |
+| Docker image with the voice engines | No Docker daemon here; `docker compose config` validates | `docker compose up --build`, open `/voice-web`, speak |
 | ElevenLabs voice (`VOICE_TTS=elevenlabs`) | Needs an API key | Set `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` and `PUBLIC_BASE_URL`, listen on a call |
 | Clinician review of knowledge base, red-flag list, scoring rules and gold cases | Needs a clinician | [Clinical review kit](docs/review/clinical-review.md): fill the sheets in `docs/review/kit/`, then `python -m apps.eval.review_kit status` must say READY FOR SIGN-OFF; sign in `docs/dpia.md` §5 |
 | Independent held-out test set | H1–H20 share an author with the red-flag list; fallback keywords were added after 3 of them failed | [Independent test set kit](docs/review/independent-test-set.md): someone else fills `data/eval/independent_cases.csv`, then `python -m apps.eval.independent` (picked up by the report) |
@@ -134,7 +154,8 @@ apps/
   api/        FastAPI app, routes, middleware (auth, consent, audit)
   agents/     Orchestrator + 5 agents; shared/ holds config, schemas, LLM client, prompts, tools
   rag/        Embedder, indexer, retriever, reranker
-  channels/   Channel layer: shared conversation core, messaging, speech engines, Twilio adapters
+  channels/   Channel layer: shared conversation core, messaging, speech engines, Twilio and browser voice
+  web/        The browser voice page (one HTML file, no build step)
   eval/       Ragas, triage accuracy, conversation traces
   storage/    Encrypted Postgres storage: cipher, tables, key tools
 data/         Synthetic patients, knowledge base, gold eval cases

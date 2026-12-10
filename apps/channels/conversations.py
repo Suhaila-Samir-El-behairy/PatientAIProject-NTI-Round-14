@@ -42,23 +42,26 @@ class Turn:
         return [m.content for m in self.replies]
 
     def summary(self) -> dict[str, Any]:
-        """What a client needs after a turn: progress, triage result, booking, page."""
-        s = self.state
-        return {
-            "session_id": s.session_id,
-            "current_step": s.current_step,
-            "awaiting": s.pending_question,
-            "end_session": s.end_session,
-            "band": s.triage.band if s.triage else None,
-            "next_action": s.triage.next_action if s.triage else None,
-            "appointment": (s.scheduling.model_dump(
-                mode="json", include={"appointment_id", "doctor_name", "specialty", "slot_start",
-                                      "slot_end", "location"})
-                if s.scheduling and s.scheduling.status == "booked" else None),
-            "escalation": (s.escalation.model_dump(
-                mode="json", include={"page_id", "reason", "status", "clinician_name", "sla_target_seconds"})
-                if s.escalation else None),
-        }
+        return summarize(self.state)
+
+
+def summarize(s: SessionState) -> dict[str, Any]:
+    """What a client needs after a turn: progress, triage result, booking, page."""
+    return {
+        "session_id": s.session_id,
+        "current_step": s.current_step,
+        "awaiting": s.pending_question,
+        "end_session": s.end_session,
+        "band": s.triage.band if s.triage else None,
+        "next_action": s.triage.next_action if s.triage else None,
+        "appointment": (s.scheduling.model_dump(
+            mode="json", include={"appointment_id", "doctor_name", "specialty", "slot_start",
+                                  "slot_end", "location"})
+            if s.scheduling and s.scheduling.status == "booked" else None),
+        "escalation": (s.escalation.model_dump(
+            mode="json", include={"page_id", "reason", "status", "clinician_name", "sla_target_seconds"})
+            if s.escalation else None),
+    }
 
 
 class Conversations:

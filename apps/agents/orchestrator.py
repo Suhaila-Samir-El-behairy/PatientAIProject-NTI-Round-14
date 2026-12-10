@@ -36,7 +36,7 @@ from apps.agents.shared.config import get_settings
 from apps.agents.shared.guardrails import RedFlagDetector, get_detector
 from apps.agents.shared.parsing import parse_choice, parse_consent, parse_phone
 from apps.agents.shared.patients import PatientRepository
-from apps.agents.shared.schemas import Message, SessionState, SymptomSet
+from apps.agents.shared.schemas import SPOKEN_CHANNELS, Message, SessionState, SymptomSet
 from apps.agents.triage import TriageAgent
 from apps.observability import metrics
 
@@ -154,7 +154,7 @@ class Orchestrator:
     # Helpers
     # ------------------------------------------------------------------ #
     def _say(self, state: SessionState, key: str, **fmt) -> None:
-        if state.channel == "voice" and f"{key}_voice" in prompts.ORCHESTRATOR_MESSAGES:
+        if state.channel in SPOKEN_CHANNELS and f"{key}_voice" in prompts.ORCHESTRATOR_MESSAGES:
             key = f"{key}_voice"          # spoken wording ("say the number" vs "send the number")
         text = prompts.ORCHESTRATOR_MESSAGES[key][_lang(state)].format(**fmt)
         state.messages.append(Message(role="assistant", content=text, agent=self.name))

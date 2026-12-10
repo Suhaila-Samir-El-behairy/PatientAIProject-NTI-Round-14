@@ -159,6 +159,27 @@ For demos, set `MOCK_PAGER_AUTO_ACK_SECONDS=8` so the first contact "acknowledge
 Demo patients (synthetic): `01000000001` Ahmed Hassan (69, hypertension + diabetes, consent on file),
 `01100000002` Mona Ali (no consent on file), `01200000003` Sara Ibrahim (English, asthma, consent on file).
 
+## Browser voice page
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| GET | `/voice-web` | | The page (HTML) |
+| POST | `/voice-web/turn` | multipart: `audio` (webm/ogg/mp4/wav, at most `WEB_VOICE_MAX_BYTES`) **or** `text`; optional `session_id`, `language` (`ar-EG`, `en`) | JSON, below |
+| GET | `/voice-web/audio/{id}` | | The spoken reply (`audio/wav` from Piper, `audio/mpeg` from edge-tts or ElevenLabs) |
+
+The turn response has the same fields as `POST /chat` plus:
+
+| Field | Meaning |
+| --- | --- |
+| `heard` | `{text, confidence, language}` from speech recognition; `null` when the patient typed |
+| `reprompt` | `true` when the speech was silent or unclear: the agents did not run and the session is unchanged. A red-flag phrase is acted on even when unclear |
+| `audio` | `{url, media_type}` of the spoken reply, or `null` when synthesis is off or failed (the page then uses the browser's own voice) |
+| `timings` | `stt_ms`, `agents_ms`, `tts_ms` |
+| `demo_sms` | Only with `DEMO_SHOW_SMS=true` and no real SMS provider: messages this turn "sent" to the conversation's own number |
+
+Errors: 404 unknown `session_id`; 413 recording too large; 503 speech recognition off or not installed
+(the page asks the patient to type), or the assistant is unavailable. Rate-limited like `/chat`.
+
 ## Voice + SMS (Twilio webhooks)
 
 All take Twilio's `application/x-www-form-urlencoded` webhook body and return TwiML

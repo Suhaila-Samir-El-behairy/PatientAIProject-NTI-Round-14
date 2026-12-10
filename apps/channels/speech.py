@@ -91,14 +91,15 @@ class WhisperTranscriber:
         return self._model
 
     def _transcribe_sync(self, audio: bytes, language: str) -> Transcript:
-        segments, info = self._load().transcribe(io.BytesIO(audio), language=language.split("-")[0],
-                                                 vad_filter=True)
+        lang = language.split("-")[0] if language and language != "auto" else None   # None: detect
+        segments, info = self._load().transcribe(io.BytesIO(audio), language=lang, vad_filter=True)
         segments = list(segments)
         text = " ".join(s.text.strip() for s in segments).strip()
         conf = math.exp(sum(s.avg_logprob for s in segments) / len(segments)) if segments else 0.0
         return Transcript(text=text, confidence=round(conf, 3), language=info.language)
 
     async def transcribe(self, audio: bytes, language: str) -> Transcript:
+        """``language``: "ar-EG", "en-US"..., or "auto" to let Whisper detect it."""
         return await asyncio.to_thread(self._transcribe_sync, audio, language)
 
 
@@ -118,11 +119,13 @@ class PiperSynthesizer:
     name = "piper"
 
     def __init__(self, voices: dict[str, str] | None = None, voices_dir: str | Path | None = None,
-                 loader=None):
+                 loader=None, auto_download: bool | None = None, downloader=None):
         s = get_settings()
         self.voices = voices or {"ar": s.piper_voice_ar, "en": s.piper_voice_en}
         self.voices_dir = Path(voices_dir or s.piper_voices_dir)
         self._loader = loader or _load_piper_voice
+        self.auto_download = s.piper_auto_download if auto_download is None else auto_download
+        self._downloader = downloader or _download_piper_voice
         self._loaded: dict[str, Any] = {}
 
     def model_path(self, language: str) -> Path:
@@ -135,6 +138,8 @@ class PiperSynthesizer:
         lang = _primary(language)
         if lang not in self._loaded:
             path = self.model_path(language)
+            if not path.exists() and self.auto_download:
+                self._downloader(self.voices[lang], self.voices_dir)     # ~63 MB from Hugging Face, once
             if not path.exists():
                 raise RuntimeError(
                     f"Piper voice {self.voices[lang]!r} is not in {self.voices_dir}/. Download it with: "
@@ -159,6 +164,15 @@ def _load_piper_voice(path: Path):
     except ImportError as exc:
         raise RuntimeError("The piper engine needs: pip install '.[voice-local]'") from exc
     return PiperVoice.load(str(path))
+
+
+def _download_piper_voice(name: str, voices_dir: Path) -> None:
+    try:
+        from piper_tts.download_voices import download_voice
+    except ImportError as exc:
+        raise RuntimeError("The piper engine needs: pip install '.[voice-local]'") from exc
+    voices_dir.mkdir(parents=True, exist_ok=True)
+    download_voice(name, voices_dir)
 
 
 class EdgeSynthesizer:

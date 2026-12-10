@@ -9,7 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-Channel = Literal["voice", "chat", "sms"]
+Channel = Literal["voice", "chat", "sms", "web_voice"]
+SPOKEN_CHANNELS = frozenset({"voice", "web_voice"})   # replies are heard, not read
 Language = Literal["ar-EG", "ar-MSA", "en"]
 Band = Literal["green", "yellow", "orange", "red"]
 NextAction = Literal[

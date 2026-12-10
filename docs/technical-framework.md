@@ -1050,6 +1050,28 @@ The project now runs as a personal portfolio project, so every channel must also
 
 Twilio calls can now use the free engines too (`VOICE_TTS=piper` or `edge`).
 
+### Browser voice page
+
+`GET /voice-web` serves one HTML file (`apps/web/voice.html`, no framework or build step, works offline).
+`apps/channels/web_voice.py` handles a turn:
+
+1. The browser records with `MediaRecorder` (webm/Opus; mp4 on Safari) while the button is held, then posts it.
+2. Whisper transcribes on our server (`faster-whisper`, decoded by PyAV, so no ffmpeg install is needed).
+   Silence or confidence below `VOICE_MIN_CONFIDENCE` returns a re-ask without running the agents, unless
+   the text contains a red-flag phrase, as on phone calls.
+3. The text goes through `Conversations.by_session(channel="web_voice")`, so consent, red flags, guardrails
+   and booking are the same as in chat. `web_voice` is a spoken channel, so the orchestrator uses the spoken
+   wording ("say yes or no").
+4. Piper synthesizes the replies (WAV). If that fails, the page reads the text with the browser's speech synthesis.
+
+Models: Whisper `small` by default (CPU), Piper voices `ar_JO-kareem-medium` and `en_US-lessac-medium`, downloaded
+on first use (`PIPER_AUTO_DOWNLOAD`). Piper has no Egyptian voice; edge-tts has (`ar-EG-SalmaNeural`) but needs
+internet and is an unofficial endpoint. Measured on this project's CPU-only dev machine: speech-to-text 1.8–3.6 s
+(the first call includes loading the model), agents under 0.1 s in keyword mode, speech 0.2–2 s.
+
+Found while testing with the real libraries: PyAV 19 removed an argument that faster-whisper 1.2 passes, so
+`voice-local` pins `av<19`.
+
 
 ### Phase 5 implementation notes
 

@@ -8,8 +8,13 @@ services:
     env_file:
       - path: .env
         required: false   # copy .env.example to .env
+    environment:
+      # Demo: the voice page shows the SMS "sent" to the conversation's number (codes, confirmations).
+      # The server ignores it when real SMS (Twilio) is configured.
+      DEMO_SHOW_SMS: ${DEMO_SHOW_SMS:-true}
     volumes:
-      - .:/app
+      - .:/app                                # Piper voices download into data/voices
+      - hf-cache:/root/.cache/huggingface     # the Whisper model, downloaded on first use
     command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000 --reload
     # Data is in memory unless DATABASE_URL is set. For the encrypted Postgres store:
     #   docker compose --profile postgres up -d
@@ -56,3 +61,4 @@ services:
 
 volumes:
   pgdata:
+  hf-cache:

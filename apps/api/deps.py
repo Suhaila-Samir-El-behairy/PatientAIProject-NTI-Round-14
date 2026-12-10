@@ -19,11 +19,20 @@ from apps.agents.shared.patients import DEFAULT_PATH as PATIENTS_SEED
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.triage import TriageAgent
 from apps.channels.conversations import Conversations
-from apps.channels.messaging import MessageSender
+from apps.channels.messaging import MessageSender, OutboxSender
 from apps.channels.registry import get_message_sender
-from apps.channels.speech import AudioCache, get_synthesizer, get_transcriber
+from apps.channels.speech import (
+    AudioCache,
+    Synthesizer,
+    Transcriber,
+    get_synthesizer,
+    get_transcriber,
+    make_synthesizer,
+    make_transcriber,
+)
 from apps.channels.twilio_sms import SmsChannel
 from apps.channels.twilio_voice import VoiceChannel
+from apps.channels.web_voice import WebVoiceChannel
 from apps.rag.embedder import get_embedder
 from apps.rag.episodes import EpisodeIndex
 from apps.rag.indexer import build_index, get_client
@@ -41,6 +50,8 @@ class Services:
     voice: VoiceChannel
     sms: SmsChannel
     audio_cache: AudioCache
+    web_transcriber: Transcriber | None = None
+    web_synthesizer: Synthesizer | None = None
 
 
 def build_services(calendar: MockCalendar | None = None, store: InMemorySessionStore | None = None,
@@ -87,7 +98,9 @@ def build_services(calendar: MockCalendar | None = None, store: InMemorySessionS
                          synthesizer=get_synthesizer(), audio_cache=audio_cache)
     conversations = Conversations(orchestrator, store)
     return Services(orchestrator, store, pager, calendar, message_sender, conversations, voice,
-                    SmsChannel(conversations), audio_cache)
+                    SmsChannel(conversations), audio_cache,
+                    web_transcriber=make_transcriber(settings.web_voice_asr),
+                    web_synthesizer=make_synthesizer(settings.web_voice_tts))
 
 
 @lru_cache(maxsize=1)
@@ -125,3 +138,12 @@ def get_sms_channel() -> SmsChannel:
 
 def get_audio_cache() -> AudioCache:
     return get_services().audio_cache
+
+
+def get_web_voice(conversations: Conversations = Depends(get_conversations)) -> WebVoiceChannel:
+    s = get_services()
+    settings = get_settings()
+    # Demo inbox only when SMS never leaves the server (in-memory outbox), never with real SMS.
+    outbox = s.message_sender if settings.demo_show_sms and isinstance(s.message_sender, OutboxSender) else None
+    return WebVoiceChannel(conversations, s.web_transcriber, s.web_synthesizer, s.audio_cache,
+                           conversations.orchestrator.detector, settings.voice_min_confidence, demo_outbox=outbox)

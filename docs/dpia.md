@@ -36,7 +36,7 @@ Patients and their companions who contact the hospital by web chat, phone or SMS
 | Appointments | doctor, time, place | Indirectly | calendar |
 | Escalations | SBAR summary sent to clinicians | **Yes** | generated |
 | Technical | session id, timestamps, trace of agent decisions, request ids | No | system |
-| Voice | call audio (Twilio ASR); recordings only with `VOICE_ASR=whisper` | **Yes** (may contain health data) | patient |
+| Voice | call audio (Twilio ASR); recordings only with `VOICE_ASR=whisper`. Browser voice page: each recording is transcribed in memory on our server and discarded, never stored or sent to a third party; synthesized replies are kept in memory briefly (last 256) to be played | **Yes** (may contain health data) | patient |
 
 ### 1.4 Processing operations and data flow
 1. The patient writes or speaks to the assistant.

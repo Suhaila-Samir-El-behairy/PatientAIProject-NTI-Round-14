@@ -51,6 +51,8 @@ def describe(s: Settings | None = None) -> dict[str, Any]:
             {"name": "sms", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /sms/incoming"},
             {"name": "voice", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /voice/incoming",
              "speech_to_text": s.voice_asr, "text_to_speech": s.voice_tts},
+            {"name": "web_voice", "enabled": True, "endpoint": "GET /voice-web",
+             "speech_to_text": s.web_voice_asr, "text_to_speech": s.web_voice_tts},
         ],
         "outbound_messages": {"provider": sms_provider,
                               "note": None if twilio else "messages are kept in memory (GET /admin/sms/outbox)"},

@@ -119,7 +119,7 @@ async def test_piper_returns_wav_and_picks_voice_by_language(tmp_path):
 
 async def test_piper_missing_voice_says_how_to_download(tmp_path):
     tts = PiperSynthesizer({"ar": "ar_JO-kareem-medium", "en": "en_voice"}, _voices_dir(tmp_path, "en_voice"),
-                           loader=FakePiperVoice)
+                           loader=FakePiperVoice, auto_download=False)
     assert tts.missing_voices() == ["ar_JO-kareem-medium"]
     with pytest.raises(RuntimeError, match="download_voices ar_JO-kareem-medium"):
         await tts.synthesize("أهلا", "ar-EG")
@@ -214,3 +214,17 @@ def test_channels_endpoint_never_shows_secrets(monkeypatch):
     body = json.dumps(r.json())
     assert r.json()["outbound_messages"]["provider"] == "twilio"
     assert not [v for v in SECRETS.values() if v in body]
+
+
+async def test_piper_downloads_a_missing_voice_once(tmp_path):
+    fetched = []
+
+    def downloader(name, voices_dir):
+        fetched.append(name)
+        _voices_dir(voices_dir, name)
+
+    tts = PiperSynthesizer({"ar": "ar_voice", "en": "en_voice"}, tmp_path, loader=FakePiperVoice,
+                           auto_download=True, downloader=downloader)
+    await tts.synthesize("أهلا", "ar-EG")
+    await tts.synthesize("تاني", "ar-EG")
+    assert fetched == ["ar_voice"]

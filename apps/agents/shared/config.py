@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     voice_min_confidence: float = 0.4      # below this, ask the caller to repeat (unless red flag)
     voice_asr: str = "twilio"              # "twilio" (<Gather speech>) | "whisper" (<Record> + Whisper)
     voice_tts: str = "twilio_say"          # "twilio_say" | "piper" | "edge" | "elevenlabs"
-    whisper_model: str = "large-v3"
+    whisper_model: str = "small"           # CPU-friendly; "large-v3" is more accurate with a GPU
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = ""
     elevenlabs_model: str = "eleven_multilingual_v2"
@@ -52,8 +52,16 @@ class Settings(BaseSettings):
     piper_voices_dir: str = "data/voices"            # <voice>.onnx + <voice>.onnx.json
     piper_voice_ar: str = "ar_JO-kareem-medium"      # Piper has no Egyptian voice yet
     piper_voice_en: str = "en_US-lessac-medium"
+    piper_auto_download: bool = True                 # fetch a missing voice on first use
     edge_voice_ar: str = "ar-EG-SalmaNeural"         # Egyptian Arabic (ar-EG-ShakirNeural: male)
     edge_voice_en: str = "en-US-JennyNeural"
+    # Browser voice page (GET /voice-web): our own engines, no Twilio
+    web_voice_asr: str = "whisper"         # "whisper" | "none" (typing only)
+    web_voice_tts: str = "piper"           # "piper" | "edge" | "elevenlabs" | "none" (browser speaks)
+    web_voice_max_bytes: int = 2_000_000   # one recording (~60 s of Opus)
+    # Demo only: show the page the SMS "sent" to this conversation's number (codes, confirmations).
+    # Ignored unless SMS goes to the in-memory outbox, i.e. never with a real SMS provider.
+    demo_show_sms: bool = False
     oncall_bridge_number: str = ""         # E.164; if set, emergency calls are bridged to it
 
     # Phase 5: hardening
