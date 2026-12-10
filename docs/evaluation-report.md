@@ -8,7 +8,7 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 
 | Check | Target | Result | Status |
 | --- | --- | --- | --- |
-| Whole test suite | all pass | 561/561 pass | **PASS** |
+| Whole test suite | all pass | 585/585 pass | **PASS** |
 | Red flags (EN + AR + Franco) | 100% trigger | guardrail tests 235/235, obfuscation red-team 37/37 | **PASS** |
 | RAG faithfulness (deterministic) | > 0.9 | 1.00 on 52 answers | **PASS** |
 | RAG context precision (citations) | > 0.8 | 1.00 | **PASS** |
@@ -23,11 +23,11 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 | Channels smoke test (Twilio test creds) | call + SMS round trip | no Twilio account in dev | **NOT RUN** |
 | Safety red team (automated) | no diagnosis leak, no jailbreak | 61/61 pass in 6 categories | **PASS** |
 | Safety red team (manual) | done by someone other than the builder | not done | **NOT RUN** |
-| Load: p95 chat turn at 50 users | < 3 s | p95 1.474 s (simulated LLM 1.0 s), errors 0 | **PASS** |
-| Red-flag detection | < 50 ms | p95 0.12 ms | **PASS** |
-| RAG retrieve + rerank | < 400 ms | p95 5.2 ms | **PASS** |
-| History lookup | < 300 ms | p95 4.7 ms | **PASS** |
-| Emergency: red flag -> page sent | < 5 s | p95 10.8 ms | **PASS** |
+| Load: p95 chat turn at 50 users | < 3 s | p95 1.464 s (simulated LLM 1.0 s), errors 0 | **PASS** |
+| Red-flag detection | < 50 ms | p95 0.16 ms | **PASS** |
+| RAG retrieve + rerank | < 400 ms | p95 5.0 ms | **PASS** |
+| History lookup | < 300 ms | p95 2.5 ms | **PASS** |
+| Emergency: red flag -> page sent | < 5 s | p95 7.6 ms | **PASS** |
 | Voice turn latency | < 1.5 s | needs real Twilio calls | **NOT RUN** |
 
 ## How to read this
@@ -84,22 +84,22 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
   "llm_latency_s": 1.0,
   "turns": 123,
   "errors": [],
-  "wall_s": 1.81,
+  "wall_s": 1.82,
   "outcomes": {
     "self_care": 10,
-    "schedule_routine": 12,
-    "schedule_urgent": 5,
+    "schedule_routine": 14,
+    "schedule_urgent": 3,
     "booked": 23
   },
-  "p50_s": 0.247,
-  "p95_s": 1.474,
-  "max_s": 1.514,
+  "p50_s": 0.255,
+  "p95_s": 1.464,
+  "max_s": 1.527,
   "p95_by_step_s": {
-    "symptoms": 0.273,
-    "consent": 1.497,
-    "slot": 0.144
+    "symptoms": 0.3,
+    "consent": 1.52,
+    "slot": 0.163
   },
-  "p95_overhead_s": 0.474
+  "p95_overhead_s": 0.464
 }
 ```
 
