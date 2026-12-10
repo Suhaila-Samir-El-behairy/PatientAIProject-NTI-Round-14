@@ -9,7 +9,7 @@ import contextvars
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 request_id: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 
@@ -32,7 +32,7 @@ class RedactingFormatter(logging.Formatter):
         if not self.json_output:
             return redact(super().format(record))
         entry = {
-            "ts": datetime.fromtimestamp(record.created, timezone.utc).isoformat(),
+            "ts": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname, "logger": record.name, "request_id": record.request_id,
             "msg": record.getMessage(),
         }

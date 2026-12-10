@@ -5,7 +5,7 @@ SpeechResult, Confidence). Twilio's own ASR/TTS are the only parts not exercised
 everything from the webhook to the TwiML, the booking and the SMS is real code.
 """
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from apps.agents.shared.schemas import Symptom, SymptomSet
 from apps.channels.twilio_sms import sms_segments

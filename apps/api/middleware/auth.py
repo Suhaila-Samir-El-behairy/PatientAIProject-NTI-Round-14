@@ -82,7 +82,7 @@ class StaffDirectory:
             self._users.append((u["token_hash"], StaffUser(u["name"], u["role"], u.get("contact_id"))))
 
     @classmethod
-    def from_file(cls, path: str | Path) -> "StaffDirectory":
+    def from_file(cls, path: str | Path) -> StaffDirectory:
         p = Path(path)
         if not p.exists():
             return cls([])
@@ -121,7 +121,7 @@ def get_directory() -> StaffDirectory:
 
 
 def _audit(user: StaffUser, request: Request, action: str = "staff_access") -> None:
-    from apps.api.deps import get_orchestrator   # late import: deps builds the whole app
+    from apps.api.deps import get_orchestrator  # late import: deps builds the whole app
     route = getattr(request.scope.get("route"), "path", request.url.path)
     try:
         audit = request.app.dependency_overrides.get(get_orchestrator, get_orchestrator)().repo.audit

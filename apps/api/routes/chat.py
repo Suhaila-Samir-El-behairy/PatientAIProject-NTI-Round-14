@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import uuid
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -18,22 +17,22 @@ router = APIRouter(tags=["chat"])
 
 
 class ChatRequest(BaseModel):
-    session_id: Optional[str] = Field(default=None, description="Omit to start a new session")
+    session_id: str | None = Field(default=None, description="Omit to start a new session")
     text: str = Field(min_length=1, max_length=2000)
-    phone: Optional[str] = Field(default=None, description="Known caller number, skips the phone question")
-    language: Optional[Language] = Field(default=None, description="Defaults to auto-detect")
+    phone: str | None = Field(default=None, description="Known caller number, skips the phone question")
+    language: Language | None = Field(default=None, description="Defaults to auto-detect")
 
 
 class ChatResponse(BaseModel):
     session_id: str
     replies: list[str]
     current_step: str
-    awaiting: Optional[str] = None
+    awaiting: str | None = None
     end_session: bool
-    band: Optional[Band] = None
-    next_action: Optional[str] = None
-    appointment: Optional[dict] = None    # set once booked
-    escalation: Optional[dict] = None     # page id + status once escalated
+    band: Band | None = None
+    next_action: str | None = None
+    appointment: dict | None = None    # set once booked
+    escalation: dict | None = None     # page id + status once escalated
 
 
 @router.post("/chat", response_model=ChatResponse, dependencies=[Depends(limit_chat)])

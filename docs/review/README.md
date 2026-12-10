@@ -20,7 +20,7 @@ Suggested order:
 4. Red team on the fixed version.
 5. DPO sign-off last, with the other results attached.
 
-Commands for the project team:
+Commands for the maintainer:
 
 ```bash
 python -m apps.eval.review_kit make        # refresh the clinical sheets after any content change

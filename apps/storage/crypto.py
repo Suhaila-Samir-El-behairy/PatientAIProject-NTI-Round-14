@@ -21,7 +21,7 @@ import hmac
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -53,7 +53,7 @@ def parse_key(spec: str) -> tuple[str, bytes]:
 
 
 def new_key_spec() -> str:
-    kid = "k" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M")
+    kid = "k" + datetime.now(UTC).strftime("%Y%m%d%H%M")
     return f"{kid}:{base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip('=')}"
 
 
@@ -72,7 +72,7 @@ class FieldCipher:
                                info=b"patientai blind index v1").derive(key)
 
     @classmethod
-    def from_settings(cls) -> "FieldCipher":
+    def from_settings(cls) -> FieldCipher:
         from apps.agents.shared.config import get_settings
         s = get_settings()
         if not s.data_encryption_key:

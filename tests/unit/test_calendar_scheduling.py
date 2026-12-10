@@ -131,6 +131,7 @@ def test_held_slots_are_not_offered_to_others(calendar):
 
 def test_held_slot_cannot_be_booked_by_another_session(calendar):
     import pytest as _pytest
+
     from apps.agents.shared.calendar import SlotUnavailableError
     start, end = _window(calendar)
     slot = calendar.find_slots("general_practice", start, end, holder="s1")[0]

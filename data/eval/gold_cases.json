@@ -1,5 +1,5 @@
 {
-  "_note": "ILLUSTRATIVE gold cases written for the diploma pilot. Expected bands are the author's judgment, NOT clinician-validated. 'extracted' simulates the LLM extraction step so the scorer can be evaluated without an API key.",
+  "_note": "ILLUSTRATIVE gold cases written for the pilot. Expected bands are the author's judgment, NOT clinician-validated. 'extracted' simulates the LLM extraction step so the scorer can be evaluated without an API key.",
   "cases": [
     {
       "id": "G1",

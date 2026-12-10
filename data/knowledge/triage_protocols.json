@@ -1,5 +1,5 @@
 {
-  "_note": "ILLUSTRATIVE TRIAGE KNOWLEDGE BASE FOR THE DIPLOMA PILOT, loosely modelled on general NICE/WHO triage principles. Weights and wording are NOT clinically validated and must be reviewed by a clinician before any real use. base_weight is the symptom's contribution to the risk score at maximum severity (see apps/agents/shared/scoring.py).",
+  "_note": "ILLUSTRATIVE TRIAGE KNOWLEDGE BASE FOR THE PILOT, loosely modelled on general NICE/WHO triage principles. Weights and wording are NOT clinically validated and must be reviewed by a clinician before any real use. base_weight is the symptom's contribution to the risk score at maximum severity (see apps/agents/shared/scoring.py).",
   "version": "0.2.0",
   "chunks": [
     {

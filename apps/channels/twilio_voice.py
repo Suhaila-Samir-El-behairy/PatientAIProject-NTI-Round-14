@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import httpx
@@ -229,7 +229,7 @@ class VoiceChannel:
             await self._speak(resp, state, VOICE_MESSAGES["bridge"][_lang(state)], raw=True)
             resp.dial(bridge, timeout=20)
             esc.voice_bridge = {"number": bridge, "status": "dialing",
-                                "started_at": datetime.now(timezone.utc).isoformat()}
+                                "started_at": datetime.now(UTC).isoformat()}
             state.trace.append(self._trace("voice_bridge", page_id=esc.page_id))
         resp.hangup()
         return resp
@@ -261,7 +261,7 @@ class VoiceChannel:
 
     @staticmethod
     def _trace(decision: str, **kw) -> dict:
-        return {"agent": "voice", "ts": datetime.now(timezone.utc).isoformat(), "decision": decision, **kw}
+        return {"agent": "voice", "ts": datetime.now(UTC).isoformat(), "decision": decision, **kw}
 
 
 _VOICE_KEYS = {

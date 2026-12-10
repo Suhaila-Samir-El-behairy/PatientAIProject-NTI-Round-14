@@ -55,7 +55,7 @@ class Appointment:
                 "status": self.status, "slot": self.slot.as_dict()}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Appointment":
+    def from_dict(cls, d: dict) -> Appointment:
         slot = {**d["slot"], "start": datetime.fromisoformat(d["slot"]["start"]),
                 "end": datetime.fromisoformat(d["slot"]["end"])}
         return cls(d["appointment_id"], d["patient_id"], Slot(**slot), d["status"])
@@ -86,7 +86,7 @@ class MockCalendar:
 
     @classmethod
     def from_file(cls, path: str | Path | None = None, clock: Clock | None = None,
-                  **kw) -> "MockCalendar":
+                  **kw) -> MockCalendar:
         path = Path(path or get_settings().doctors_path)
         return cls(json.loads(path.read_text(encoding="utf-8")), clock, **kw)
 

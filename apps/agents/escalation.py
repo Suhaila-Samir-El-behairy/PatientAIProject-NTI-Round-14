@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 
 from apps.agents.base import Agent
@@ -54,7 +54,7 @@ class EscalationAgent(Agent):
             task.add_done_callback(self._tasks.discard)
 
         state.escalation = self.output_for(page)
-        state.trace.append({"agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
+        state.trace.append({"agent": self.name, "ts": datetime.now(UTC).isoformat(),
                             "decision": "paged" if reason != "handoff_human" else "queued_callback",
                             "page_id": page.page_id, "reason": reason, "contact": first.contact_id})
         return state

@@ -37,7 +37,7 @@ async def test_ack_within_sla(pager):
 async def test_no_ack_walks_the_chain(pager):
     updates = Updates()
     agent = EscalationAgent(pager, sla_seconds=0.02, on_update=updates)
-    state = await agent.run(_state(), "emergency")
+    await agent.run(_state(), "emergency")
     await agent.drain()
     final = updates[-1][1]
     assert [a["contact_id"] for a in final.attempts] == ["D011", "D012", "N001"]

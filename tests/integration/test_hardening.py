@@ -1,7 +1,7 @@
 """Phase 5 hardening: phone verification, staff API, session expiry, observability."""
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -71,7 +71,7 @@ async def test_otp_expired_code_is_refused(make_orchestrator, sms_outbox):
     orch = make_orchestrator(ss(("headache", 4, 5)), verify_phone=True)
     st = SessionState(session_id="o3", channel="chat", patient=PatientRef(phone="01000000001"))
     st, _ = await orch.handle(st, "عندي صداع")
-    st.otp["expires_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    st.otp["expires_at"] = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
     st, r = await orch.handle(st, code_from(sms_outbox))
     assert not st.patient.phone_verified and st.patient.patient_id is None and "مقدرتش" in r[0].content
 

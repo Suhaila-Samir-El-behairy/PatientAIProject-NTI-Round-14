@@ -17,11 +17,21 @@ Schema changes: tables are created if missing; use Alembic once the schema evolv
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
-    Boolean, Column, DateTime, Integer, MetaData, String, Table, Text, create_engine, delete, select,
+    Boolean,
+    Column,
+    DateTime,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    create_engine,
+    delete,
+    select,
 )
 from sqlalchemy.engine import Engine
 
@@ -76,7 +86,7 @@ AUDIT_FIELDS = ("ts", "actor", "action", "agent", "tool", "input_hash", "output_
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Database:
@@ -86,7 +96,7 @@ class Database:
         metadata.create_all(self.engine)
 
     @classmethod
-    def from_settings(cls) -> "Database":
+    def from_settings(cls) -> Database:
         from apps.agents.shared.config import get_settings
         return cls(get_settings().database_url, FieldCipher.from_settings())
 

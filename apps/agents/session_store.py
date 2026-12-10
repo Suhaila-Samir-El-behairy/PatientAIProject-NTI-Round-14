@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from apps.agents.shared.schemas import EscalationOutput, SessionState
 
@@ -112,7 +112,7 @@ class InMemorySessionStore:
                 purged.append(sid)
             elif idle >= idle_seconds and not state.end_session:
                 state.end_session, state.end_reason, state.pending_question = True, "timeout", None
-                state.trace.append({"agent": "orch", "ts": datetime.now(timezone.utc).isoformat(),
+                state.trace.append({"agent": "orch", "ts": datetime.now(UTC).isoformat(),
                                     "step": state.current_step, "decision": "end_session",
                                     "reason": f"idle for {int(idle)} s"})
                 self._persist(state)

@@ -8,7 +8,7 @@ appointment time and place.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from apps.agents.base import Agent
 from apps.agents.shared import prompts
@@ -62,7 +62,7 @@ class CommunicationAgent(Agent):
             ok, err = True, None
         except Exception as exc:
             sid, ok, err = None, False, f"{type(exc).__name__}: {exc}"
-        state.trace.append({"agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
+        state.trace.append({"agent": self.name, "ts": datetime.now(UTC).isoformat(),
                             "decision": "otp_sent" if ok else "otp_failed", "message_id": sid, "error": err})
         return ok
 
@@ -78,12 +78,12 @@ class CommunicationAgent(Agent):
         for attempt in (1, 2):                        # retry once, then give up quietly
             try:
                 out.message_id = await self.sender.send(to_e164(state.patient.phone), body)
-                out.delivered, out.delivered_at, out.error = True, datetime.now(timezone.utc), None
+                out.delivered, out.delivered_at, out.error = True, datetime.now(UTC), None
                 break
             except Exception as exc:                  # provider / network error
                 out.error = f"attempt {attempt}: {type(exc).__name__}: {exc}"
         state.communication = out
-        state.trace.append({"agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
+        state.trace.append({"agent": self.name, "ts": datetime.now(UTC).isoformat(),
                             "decision": "sms_sent" if out.delivered else "sms_failed",
                             "segments": sms_segments(body), "message_id": out.message_id,
                             "error": out.error})

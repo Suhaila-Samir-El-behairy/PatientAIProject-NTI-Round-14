@@ -8,14 +8,12 @@ event loop, which must not be touched from a worker thread.
 """
 from __future__ import annotations
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from apps.agents.orchestrator import Orchestrator
 from apps.agents.session_store import InMemorySessionStore
 from apps.agents.shared.pager import MockPager, UnknownPageError
-from apps.agents.orchestrator import Orchestrator
 from apps.api.deps import get_orchestrator, get_pager, get_services, get_session_store
 from apps.api.middleware.auth import StaffUser, get_directory, require, require_staff
 from apps.observability.traces import summarize
@@ -25,11 +23,11 @@ admin_router = APIRouter(prefix="/admin", tags=["staff"], dependencies=[Depends(
 
 
 class AckRequest(BaseModel):
-    contact_id: Optional[str] = None   # defaults to the caller's own roster id
+    contact_id: str | None = None   # defaults to the caller's own roster id
 
 
 @router.get("")
-async def list_pages(status: Optional[str] = None, pager: MockPager = Depends(get_pager),
+async def list_pages(status: str | None = None, pager: MockPager = Depends(get_pager),
                      _: StaffUser = Depends(require("pages:read"))) -> list[dict]:
     return [p.public() for p in pager.list(status)]
 

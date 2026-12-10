@@ -51,7 +51,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Patient AI Assistant",
     version="0.5.0",
-    description="Multi-agent hospital assistant (diploma MVP).",
+    description="Multi-agent, Egyptian-Arabic-first hospital assistant (demo, synthetic data only).",
     lifespan=lifespan,
 )
 app.add_middleware(AccessLogMiddleware)

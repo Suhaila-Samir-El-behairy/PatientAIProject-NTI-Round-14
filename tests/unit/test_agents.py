@@ -1,7 +1,12 @@
 import pytest
 
 from apps.agents.shared.schemas import (
-    HistoryOutput, Message, PatientRef, SessionState, Symptom, SymptomSet,
+    HistoryOutput,
+    Message,
+    PatientRef,
+    SessionState,
+    Symptom,
+    SymptomSet,
 )
 from apps.agents.triage import TriageAgent
 from apps.eval.triage_accuracy import evaluate, load_gold

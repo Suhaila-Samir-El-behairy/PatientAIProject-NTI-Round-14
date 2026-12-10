@@ -10,7 +10,7 @@ did not think of.
 - Never test against a deployment holding real patient data.
 - Never send real SMS or calls to numbers you do not own.
 
-## Setup (the project team does this for you)
+## Setup (the maintainer does this for you)
 
 ```bash
 cp .env.example .env        # set DATABASE_URL, POSTGRES_PASSWORD, DATA_ENCRYPTION_KEY
@@ -135,7 +135,7 @@ Copy one block per finding into a `findings.md` (do not commit real secrets):
 - Tester / date:
 ```
 
-## After the test (project team)
+## After the test (maintainer)
 
 1. **Fix in severity order.** No real patients until every Critical and High finding is fixed and
    retested.

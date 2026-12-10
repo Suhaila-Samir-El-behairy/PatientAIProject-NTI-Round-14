@@ -23,7 +23,7 @@ import hmac
 import re
 import secrets
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from langgraph.graph import END, START, StateGraph
 
@@ -113,7 +113,7 @@ class Orchestrator:
             if reasons:
                 m.content = output_guardrail.SAFE_FALLBACK[_lang(state)]
                 state.trace.append({"agent": "output_guardrail",
-                                    "ts": datetime.now(timezone.utc).isoformat(),
+                                    "ts": datetime.now(UTC).isoformat(),
                                     "decision": "blocked", "from_agent": m.agent, "reasons": reasons})
 
     # ------------------------------------------------------------------ #
@@ -165,7 +165,7 @@ class Orchestrator:
     def _goto(self, state: SessionState, node: str | None, reason: str = "") -> dict:
         state.next_agent = node
         state.trace.append({
-            "agent": "orch", "ts": datetime.now(timezone.utc).isoformat(),
+            "agent": "orch", "ts": datetime.now(UTC).isoformat(),
             "step": state.current_step,
             "decision": (f"route_to_{node}" if node else
                          "end_session" if state.end_session else f"await_{state.pending_question}"),
@@ -237,7 +237,7 @@ class Orchestrator:
             if not sent:
                 return self._otp_give_up(state, "could not send verification SMS")
             state.otp = {"hash": self._otp_hash(state, code),
-                         "expires_at": (datetime.now(timezone.utc)
+                         "expires_at": (datetime.now(UTC)
                                         + timedelta(minutes=s.otp_ttl_minutes)).isoformat()}
             p = state.patient.phone
             self._say(state, "otp_sent", masked=f"{p[:3]}*****{p[-3:]}")
@@ -245,12 +245,12 @@ class Orchestrator:
 
         digits = re.sub(r"\D", "", _last_user_text(state).translate(_ARABIC_DIGITS))
         expired = (not state.otp or
-                   datetime.fromisoformat(state.otp["expires_at"]) < datetime.now(timezone.utc))
+                   datetime.fromisoformat(state.otp["expires_at"]) < datetime.now(UTC))
         if not expired and len(digits) == 6 and hmac.compare_digest(
                 self._otp_hash(state, digits), state.otp["hash"]):
             state.patient.phone_verified, state.otp = True, None
             state.retries.pop("otp", None)
-            state.trace.append({"agent": "orch", "ts": datetime.now(timezone.utc).isoformat(),
+            state.trace.append({"agent": "orch", "ts": datetime.now(UTC).isoformat(),
                                 "step": "identify", "decision": "phone_verified", "reason": "otp ok"})
             return await self._identify(state)
         tries = state.retries.get("otp", 0) + 1
@@ -326,7 +326,7 @@ class Orchestrator:
             if found:
                 state.patient.patient_id, state.patient.name = found[0]["patient_id"], found[0]["name"]
         state.triage = t = self.triage.assess(text, SymptomSet(), state.history)
-        state.trace.append({"agent": "triage", "ts": datetime.now(timezone.utc).isoformat(),
+        state.trace.append({"agent": "triage", "ts": datetime.now(UTC).isoformat(),
                             "next_action": t.next_action, "band": t.band, "risk_score": t.risk_score,
                             "red_flags": t.red_flags, "cited_chunks": t.cited_chunks,
                             "reason": t.reasoning_trace, "extractor": None})

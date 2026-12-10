@@ -13,15 +13,16 @@ from apps.agents.session_store import InMemorySessionStore
 from apps.agents.shared.calendar import MockCalendar
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.pager import MockPager
-from apps.agents.shared.patients import DEFAULT_PATH as PATIENTS_SEED, PatientRepository
+from apps.agents.shared.patients import DEFAULT_PATH as PATIENTS_SEED
+from apps.agents.shared.patients import PatientRepository
 from apps.agents.triage import TriageAgent
+from apps.channels.asr_tts import AudioCache, get_synthesizer, get_transcriber
+from apps.channels.twilio_sms import SmsChannel, SmsSender, get_sms_sender
+from apps.channels.twilio_voice import VoiceChannel
 from apps.rag.embedder import get_embedder
 from apps.rag.episodes import EpisodeIndex
 from apps.rag.indexer import build_index, get_client
 from apps.rag.retriever import ProtocolRetriever
-from apps.channels.asr_tts import AudioCache, get_synthesizer, get_transcriber
-from apps.channels.twilio_sms import SmsChannel, SmsSender, get_sms_sender
-from apps.channels.twilio_voice import VoiceChannel
 
 
 @dataclass

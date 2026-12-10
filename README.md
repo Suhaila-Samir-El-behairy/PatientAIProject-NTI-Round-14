@@ -1,11 +1,21 @@
-# Patient AI Assistant
+# PatientAI
 
-A multi-agent, RAG-grounded, voice-and-chat hospital assistant (NTI diploma project, Round 14).
-Egyptian-Arabic first. Five specialist agents (Triage, History, Scheduling, Communication,
-Escalation) coordinated by a LangGraph orchestrator.
+[![CI](https://github.com/Suhaila-Samir-El-behairy/PatientAIProject-NTI-Round-14/actions/workflows/ci.yml/badge.svg)](https://github.com/Suhaila-Samir-El-behairy/PatientAIProject-NTI-Round-14/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Pilot uses synthetic data only.** No real patient data is processed (see
+A multi-agent, RAG-grounded, voice-and-chat hospital assistant. Egyptian-Arabic first.
+Five specialist agents (Triage, History, Scheduling, Communication, Escalation) coordinated
+by a LangGraph orchestrator.
+
+PatientAI is my individual project. It began as my project for the NTI diploma (Round 14),
+and I keep developing it on my own.
+
+> [!WARNING]
+> **Not a medical device. Demonstration only.** PatientAI does not diagnose or give
+> medical advice, and it has not been validated by clinicians. It runs on **synthetic data
+> only**; never put real patient data into it (see
 > [technical framework §9](docs/technical-framework.md#9-security-and-compliance-architecture)).
+> In an emergency in Egypt, call **123**.
 
 ## Documentation
 
@@ -24,7 +34,7 @@ Escalation) coordinated by a LangGraph orchestrator.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env          # then add your Google AI Studio key
+cp .env.example .env          # optional: add a Google AI Studio key (without one: keyword mode)
 python scripts/seed_kb.py     # index the clinical knowledge base
 uvicorn apps.api.main:app --reload
 pytest
@@ -35,7 +45,7 @@ python scripts/load_test.py           # 50 concurrent patients, in-process
 python scripts/generate_patients.py   # regenerate synthetic patients (deterministic)
 ```
 
-Or with Docker:
+Or with Docker (one command, no `.env` or API key needed; it runs in keyword mode):
 
 ```bash
 docker compose up --build

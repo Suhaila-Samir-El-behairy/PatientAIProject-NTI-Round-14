@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import itertools
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol
 
 from twilio.twiml.messaging_response import MessagingResponse
@@ -49,7 +49,7 @@ class OutboxSmsSender:
     async def send(self, to: str, body: str) -> str:
         sid = f"OUTBOX{next(self._ids):05d}"
         self.messages.append({"sid": sid, "to": to, "body": body,
-                              "sent_at": datetime.now(timezone.utc).isoformat()})
+                              "sent_at": datetime.now(UTC).isoformat()})
         return sid
 
 

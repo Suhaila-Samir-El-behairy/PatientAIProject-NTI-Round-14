@@ -77,7 +77,7 @@ class ProtocolRetriever:
         chunks = [
             _to_chunk(cid, doc, meta, score=round(1.0 - dist, 4))
             for cid, doc, meta, dist in zip(res["ids"][0], res["documents"][0],
-                                            res["metadatas"][0], res["distances"][0])
+                                            res["metadatas"][0], res["distances"][0], strict=True)
         ]
         chunks = [c for c in chunks if c.score is not None and c.score >= self.min_score]
         return self.reranker.rerank(query, chunks, self.top_n)

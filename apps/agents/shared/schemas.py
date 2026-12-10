@@ -4,8 +4,8 @@ Source of truth: docs/technical-framework.md section 5.2.1. Keep both in sync.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Literal, Optional
+from datetime import UTC, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -36,7 +36,7 @@ RED_MIN_SCORE = 0.81
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def score_to_band(score: float) -> Band:
@@ -56,14 +56,14 @@ class Message(BaseModel):
     role: Literal["user", "assistant", "system", "tool"]
     content: str
     ts: datetime = Field(default_factory=_utcnow)
-    agent: Optional[str] = None          # which agent produced it
-    tool_call_id: Optional[str] = None
+    agent: str | None = None          # which agent produced it
+    tool_call_id: str | None = None
 
 
 class PatientRef(BaseModel):
-    patient_id: Optional[str] = None     # null for new patients
-    phone: Optional[str] = None
-    name: Optional[str] = None
+    patient_id: str | None = None     # null for new patients
+    phone: str | None = None
+    name: str | None = None
     language: Language = "ar-EG"
     consent_granted: bool = False
     consent_scope: list[str] = []        # ["clinical", "scheduling", ...]
@@ -76,9 +76,9 @@ class PatientRef(BaseModel):
 class Symptom(BaseModel):
     """One symptom, using the canonical ids from data/knowledge/triage_protocols.json."""
     name: str = Field(description="Canonical symptom id, e.g. 'fever', 'abdominal_pain'")
-    severity: Optional[int] = Field(default=None, ge=0, le=10,
+    severity: int | None = Field(default=None, ge=0, le=10,
                                     description="Patient-reported severity 0-10, null if not stated")
-    duration_hours: Optional[float] = Field(default=None, ge=0,
+    duration_hours: float | None = Field(default=None, ge=0,
                                             description="How long it has lasted, null if not stated")
 
 
@@ -86,9 +86,9 @@ class SymptomSet(BaseModel):
     """What the LLM extracts from the dialogue. It never contains a score."""
     chief_complaint: str = ""
     symptoms: list[Symptom] = []
-    age: Optional[int] = Field(default=None, ge=0, le=120,
+    age: int | None = Field(default=None, ge=0, le=120,
                                description="Age if stated in the conversation")
-    pregnant: Optional[bool] = None
+    pregnant: bool | None = None
     red_flags: list[str] = Field(default=[], description="Red-flag ids described indirectly")
     refuses_info: bool = False
     wants_human: bool = False
@@ -99,13 +99,13 @@ class Chunk(BaseModel):
     chunk_id: str
     text: str
     kind: Literal["symptom", "red_flag", "general"] = "symptom"
-    symptom: Optional[str] = None
+    symptom: str | None = None
     base_weight: float = 0.0
-    specialty: Optional[str] = None
+    specialty: str | None = None
     advice_en: str = ""
     advice_ar: str = ""
     source: str = ""
-    score: Optional[float] = None        # similarity, when retrieved by search
+    score: float | None = None        # similarity, when retrieved by search
 
 
 # --------------------------------------------------------------------------- #
@@ -113,16 +113,16 @@ class Chunk(BaseModel):
 # --------------------------------------------------------------------------- #
 class HistoryOutput(BaseModel):
     found: bool
-    patient_id: Optional[str] = None
-    name: Optional[str] = None
-    age: Optional[int] = None
-    sex: Optional[Literal["M", "F"]] = None
+    patient_id: str | None = None
+    name: str | None = None
+    age: int | None = None
+    sex: Literal["M", "F"] | None = None
     language: Language = "ar-EG"
     conditions: list[str] = []
     allergies: list[str] = []
     medications: list[str] = []
     prior_visits: int = 0
-    last_visit_date: Optional[datetime] = None
+    last_visit_date: datetime | None = None
     similar_episodes: list[dict] = []    # [{episode_id, date, summary, score}]
     is_returning: bool = False
     sources: list[str] = []              # chunk_ids retrieved (audit)
@@ -141,10 +141,10 @@ class TriageOutput(BaseModel):
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     requires_clinician_review: bool = False
     reasoning_trace: str = ""
-    suggested_specialty: Optional[str] = None   # used by Scheduling (from the primary protocol)
+    suggested_specialty: str | None = None   # used by Scheduling (from the primary protocol)
 
     @model_validator(mode="after")
-    def _enforce_safety_rules(self) -> "TriageOutput":
+    def _enforce_safety_rules(self) -> TriageOutput:
         if self.red_flags:
             # Hard override: any red flag means red + emergency, no LLM judgment.
             self.band = "red"
@@ -169,13 +169,13 @@ class TriageOutput(BaseModel):
 
 class SchedulingOutput(BaseModel):
     status: Literal["booked", "options_proposed", "no_availability", "needs_escalation"]
-    appointment_id: Optional[str] = None
-    doctor_id: Optional[str] = None
-    doctor_name: Optional[str] = None
-    specialty: Optional[str] = None
-    slot_start: Optional[datetime] = None
-    slot_end: Optional[datetime] = None
-    location: Optional[str] = None
+    appointment_id: str | None = None
+    doctor_id: str | None = None
+    doctor_name: str | None = None
+    specialty: str | None = None
+    slot_start: datetime | None = None
+    slot_end: datetime | None = None
+    location: str | None = None
     proposed_slots: list[dict] = []
     confidence: float = 1.0
     reasoning: str = ""
@@ -184,29 +184,29 @@ class SchedulingOutput(BaseModel):
 class CommunicationOutput(BaseModel):
     delivered: bool
     channel: Channel
-    message_id: Optional[str] = None
-    delivered_at: Optional[datetime] = None
-    error: Optional[str] = None
-    transcript: Optional[str] = None
+    message_id: str | None = None
+    delivered_at: datetime | None = None
+    error: str | None = None
+    transcript: str | None = None
 
 
 class EscalationOutput(BaseModel):
     paged: bool
-    page_id: Optional[str] = None
-    reason: Optional[Literal["emergency", "no_urgent_slot", "handoff_human"]] = None
+    page_id: str | None = None
+    reason: Literal["emergency", "no_urgent_slot", "handoff_human"] | None = None
     status: Literal["open", "acknowledged", "unacknowledged", "queued", "failed"] = "open"
     attempts: list[dict] = []          # [{contact_id, name, method, sent_at}]
-    clinician_id: Optional[str] = None
-    clinician_name: Optional[str] = None
-    specialty: Optional[str] = None
-    page_method: Optional[str] = None
-    acknowledged_at: Optional[datetime] = None
-    acknowledgment_seconds: Optional[int] = None
-    voice_bridge: Optional[dict] = None
+    clinician_id: str | None = None
+    clinician_name: str | None = None
+    specialty: str | None = None
+    page_method: str | None = None
+    acknowledged_at: datetime | None = None
+    acknowledgment_seconds: int | None = None
+    voice_bridge: dict | None = None
     summary_sent: bool = False
     sla_target_seconds: int = 30
-    sla_met: Optional[bool] = None
-    error: Optional[str] = None
+    sla_met: bool | None = None
+    error: str | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -223,20 +223,20 @@ class SessionState(BaseModel):
     messages: list[Message] = []
 
     # Working memory (each agent reads/writes its own slice)
-    triage: Optional[TriageOutput] = None
-    history: Optional[HistoryOutput] = None
-    scheduling: Optional[SchedulingOutput] = None
-    communication: Optional[CommunicationOutput] = None
-    escalation: Optional[EscalationOutput] = None
+    triage: TriageOutput | None = None
+    history: HistoryOutput | None = None
+    scheduling: SchedulingOutput | None = None
+    communication: CommunicationOutput | None = None
+    escalation: EscalationOutput | None = None
 
     # Routing control
     current_step: Step = "intake"
-    next_agent: Optional[str] = None
+    next_agent: str | None = None
     end_session: bool = False
-    pending_question: Optional[Literal["phone", "otp", "consent", "triage", "slot"]] = None  # awaiting the user
-    otp: Optional[dict] = None           # {"hash", "expires_at"} while a chat phone is being verified
+    pending_question: Literal["phone", "otp", "consent", "triage", "slot"] | None = None  # awaiting the user
+    otp: dict | None = None           # {"hash", "expires_at"} while a chat phone is being verified
     retries: dict[str, int] = {}         # re-asks per question, e.g. {"consent": 1}
-    end_reason: Optional[str] = None
+    end_reason: str | None = None
 
     # Observability
     trace: list[dict] = []               # append-only agent decisions
@@ -248,7 +248,7 @@ class SessionState(BaseModel):
 class PatientMessage(BaseModel):
     session_id: str
     channel: Channel
-    phone: Optional[str] = None
+    phone: str | None = None
     text: str
     language: Language = "ar-EG"
-    audio_transcript: Optional[str] = None
+    audio_transcript: str | None = None

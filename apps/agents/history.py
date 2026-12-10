@@ -5,7 +5,7 @@ read requires consent; without it the agent returns identity fields only.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from apps.agents.base import Agent
 from apps.agents.shared.patients import ConsentRequiredError, PatientRepository, age_from_dob
@@ -25,7 +25,7 @@ class HistoryAgent(Agent):
         self.top_k = top_k
 
     def _trace(self, state: SessionState, decision: str, **extra) -> None:
-        state.trace.append({"agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
+        state.trace.append({"agent": self.name, "ts": datetime.now(UTC).isoformat(),
                             "decision": decision, **extra})
 
     async def run(self, state: SessionState) -> SessionState:

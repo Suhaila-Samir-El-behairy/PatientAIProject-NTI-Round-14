@@ -105,7 +105,7 @@ class MockPager:
         try:
             await asyncio.wait_for(page._event.wait(), timeout)
             return True
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return False
 
     def get(self, page_id: str) -> Page:

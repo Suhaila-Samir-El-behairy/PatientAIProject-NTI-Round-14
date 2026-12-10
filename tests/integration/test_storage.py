@@ -231,8 +231,9 @@ def test_two_keys_same_id_rejected():
 # Appointments
 # --------------------------------------------------------------------------- #
 def test_bookings_survive_restart_and_block_double_booking(url, clock):
-    from apps.agents.shared.calendar import MockCalendar, SlotUnavailableError
     from datetime import timedelta
+
+    from apps.agents.shared.calendar import MockCalendar, SlotUnavailableError
     db = open_db(url)
     cal = MockCalendar.from_file(clock=clock, appointments=db.load_appointments(), persist=db.save_appointment)
     slot = cal.find_slots("general_practice", clock(), clock() + timedelta(days=3))[0]

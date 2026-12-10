@@ -24,7 +24,8 @@ def main(url: str = "http://localhost:9090") -> int:
     print("Targets:")
     targets = prom.get("/api/v1/targets").json()["data"]["activeTargets"]
     if not targets:
-        print("  no targets"); failures += 1
+        print("  no targets")
+        failures += 1
     for t in targets:
         ok = t["health"] == "up"
         failures += not ok

@@ -12,15 +12,23 @@ Pipeline for one turn:
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from apps.agents.base import Agent
 from apps.agents.shared import prompts
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.guardrails import RedFlagDetector, get_detector
 from apps.agents.shared.schemas import (
-    Band, Chunk, HistoryOutput, Message, NextAction, SessionState, Symptom, SymptomSet,
-    TriageOutput, score_to_band,
+    Band,
+    Chunk,
+    HistoryOutput,
+    Message,
+    NextAction,
+    SessionState,
+    Symptom,
+    SymptomSet,
+    TriageOutput,
+    score_to_band,
 )
 from apps.agents.shared.scoring import score_risk
 from apps.rag.retriever import GENERAL_CHUNK_ID, ProtocolRetriever
@@ -125,7 +133,7 @@ class TriageAgent(Agent):
         state.triage = out
         state.current_step = "triage"
         state.trace.append({
-            "agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
+            "agent": self.name, "ts": datetime.now(UTC).isoformat(),
             "next_action": out.next_action, "band": out.band, "risk_score": out.risk_score,
             "red_flags": out.red_flags, "cited_chunks": out.cited_chunks,
             "extractor": None if extracted == SymptomSet() and out.red_flags else self.extractor_name,

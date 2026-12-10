@@ -104,7 +104,7 @@ Arabic written in Latin letters):
 
 ## When you are done
 
-Send the four files back, or commit them if you have repository access. The team then:
+Send the four files back, or commit them if you have repository access. The maintainer then:
 
 1. Runs `python -m apps.eval.review_kit status`, which lists every change request.
 2. Makes the changes and runs `python -m apps.eval.review_kit make`. Changed rows come back empty and

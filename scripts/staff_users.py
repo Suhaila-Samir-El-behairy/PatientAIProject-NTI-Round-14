@@ -20,7 +20,7 @@ import os
 import secrets
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -56,7 +56,7 @@ def find(data: dict, name: str) -> dict:
 def new_token(user: dict) -> str:
     token = secrets.token_urlsafe(32)
     user["token_hash"] = hash_token(token)
-    user["token_created_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    user["token_created_at"] = datetime.now(UTC).isoformat(timespec="seconds")
     return token
 
 

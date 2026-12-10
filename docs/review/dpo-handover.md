@@ -1,11 +1,11 @@
 # Handover to the data protection officer and legal counsel
 
 **For:** the hospital's data protection officer (DPO) and legal counsel. This note lists the
-decisions the project team **cannot** make. It does not replace the DPIA ([`docs/dpia.md`](../dpia.md));
+decisions the developer **cannot** make. It does not replace the DPIA ([`docs/dpia.md`](../dpia.md));
 read that first.
 
-> The project team are students, not lawyers. Where this note mentions Law 151 of 2020, it states the
-> team's understanding, for you to confirm or correct.
+> The developer is not a lawyer. Where this note mentions Law 151 of 2020, it states the
+> developer's understanding, for you to confirm or correct.
 
 ## Where things stand
 
@@ -20,7 +20,7 @@ read that first.
   - encryption of records at rest with key rotation;
   - masked logs and aggregate-only metrics;
   - a tamper-evident audit log.
-- **Not real-patient ready.** The project team's conclusion is that it **must not** process real
+- **Not real-patient ready.** The developer's conclusion is that it **must not** process real
   patient data until items 1 and 2 below are settled.
 
 ## Decisions needed

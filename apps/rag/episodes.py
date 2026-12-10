@@ -44,5 +44,5 @@ class EpisodeIndex:
         return [
             {"episode_id": eid, "date": meta["date"], "summary": doc, "score": round(1.0 - dist, 4)}
             for eid, doc, meta, dist in zip(res["ids"][0], res["documents"][0],
-                                            res["metadatas"][0], res["distances"][0])
+                                            res["metadatas"][0], res["distances"][0], strict=True)
         ]

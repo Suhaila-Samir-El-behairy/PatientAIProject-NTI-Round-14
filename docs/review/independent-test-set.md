@@ -50,7 +50,7 @@ Copy `data/eval/independent_cases.template.csv` to `data/eval/independent_cases.
 `age`, `conditions` and `pregnant` stand for what the hospital record would already say about the
 patient. Only put information in `text` that the patient actually says.
 
-## What happens next (project team)
+## What happens next (maintainer)
 
 ```bash
 python -m apps.eval.independent data/eval/independent_cases.csv --write docs/review/independent-results.md
@@ -63,5 +63,5 @@ python -m apps.eval.report --write docs/evaluation-report.md             # adds 
 - Every under-triaged case is a safety finding. Fix it in the red-flag list or the knowledge base
   (with the clinical reviewer), never by editing your case.
 - Then add the case to the regression tests.
-- **The set stays as written.** If the team changes a case after seeing results, it is no longer
+- **The set stays as written.** If the maintainer changes a case after seeing results, it is no longer
   independent. Write any corrections as new cases.

@@ -1,5 +1,5 @@
 {
-  "_note": "ILLUSTRATIVE LIST FOR THE DIPLOMA PILOT. Must be reviewed and extended by a clinician before any real use. Phrases are matched after normalization (apps/agents/shared/text.py); English phrases match on word boundaries (an apostrophe is optional: \"cant\" = \"can't\"), Arabic phrases as substrings, Franco-Arabic (Arabizi) phrases on a vowel-less skeleton so spelling variants (mesh/msh, a2dar/2ader) match.",
+  "_note": "ILLUSTRATIVE LIST FOR THE PILOT. Must be reviewed and extended by a clinician before any real use. Phrases are matched after normalization (apps/agents/shared/text.py); English phrases match on word boundaries (an apostrophe is optional: \"cant\" = \"can't\"), Arabic phrases as substrings, Franco-Arabic (Arabizi) phrases on a vowel-less skeleton so spelling variants (mesh/msh, a2dar/2ader) match.",
   "red_flags": {
     "breathing_difficulty": {
       "en": [

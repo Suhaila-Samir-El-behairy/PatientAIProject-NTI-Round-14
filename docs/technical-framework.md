@@ -1,6 +1,6 @@
 # Patient AI Assistant — Technical Framework Planning
 
-> Diploma project: a multi-agent, RAG-grounded, voice-and-chat hospital assistant.
+> PatientAI: a multi-agent, RAG-grounded, voice-and-chat hospital assistant.
 > Aligned with the [Business Proposal](business-proposal.md) [26-06-14] and designed for a 90-day pilot.
 
 ## Table of Contents
@@ -36,7 +36,7 @@
 | G6 | Observable end-to-end                | Every agent decision traceable, every tool call logged              |
 | G7 | Demo-ready in 90 days                | Pilot scope achievable in one semester                              |
 
-### Non-Goals (Out of Scope for Diploma)
+### Non-Goals (Out of Scope for This Version)
 - Production-scale multi-tenant SaaS
 - Real EHR integration (use mock EHR with realistic schema)
 - Real patient data (the pilot runs on **synthetic data only**; see §9)
@@ -129,7 +129,7 @@ flowchart TB
 | Semantic Kernel | Enterprise-friendly, .NET                        | Smaller community         | Microsoft shops          |
 | Custom          | Full control                                     | Reinventing the wheel     | Last resort              |
 
-**Why LangGraph:** it maps directly to the swim-lane diagram, supports the planner-orchestrator pattern, and is the framework most commonly taught in this diploma.
+**Why LangGraph:** it maps directly to the swim-lane diagram, supports the planner-orchestrator pattern, and has a large, active community.
 
 ---
 
@@ -840,7 +840,7 @@ The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_ba
 ### 9.1 Law 151/2020 notes for this project
 - **Health data is sensitive personal data** under Law 151/2020. Processing it needs explicit consent and a license or permit from the Personal Data Protection Center.
 - **Cross-border transfer.** Sending patient text to a cloud LLM hosted outside Egypt (e.g. Gemini) counts as a cross-border transfer and needs its own authorization.
-- **Therefore the diploma pilot uses synthetic data only** (`data/synthetic/`). A real deployment would need the license, a transfer assessment, or an in-country / self-hosted model (§4 fallback row).
+- **Therefore the pilot uses synthetic data only** (`data/synthetic/`). A real deployment would need the license, a transfer assessment, or an in-country / self-hosted model (§4 fallback row).
 
 ---
 
@@ -876,7 +876,7 @@ The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_ba
 ## 11. Repository Structure
 
 ```text
-PatientAIProject-NTI-Round-14/
+PatientAI/
 ├── README.md
 ├── LICENSE
 ├── pyproject.toml
@@ -976,7 +976,7 @@ flowchart LR
     API --> PG
 ```
 
-### 13.2 Production Targets (Future, Post-Diploma)
+### 13.2 Production Targets (Future)
 - Cloud: local hyperscaler region in Egypt (or nearest MENA region).
 - Orchestration: Kubernetes (3 app pods, 2 worker pods, HA Postgres).
 - LLM: mix of API + self-hosted open model for cost and data residency.
@@ -1031,7 +1031,7 @@ flowchart LR
   too long; retry once; the outcome is stored in `SessionState.communication`.
 - **Security**: every Twilio webhook is checked with `RequestValidator`; no auth token = webhooks off.
 - **Not verified here** (checklist in the README): live Gemini extraction (no API key in dev), real SMS delivery, real Twilio calls, Twilio's Arabic recognition quality, the Arabic `<Say>` voice name,
-  Whisper on real audio and ElevenLabs output. These need the team's accounts; the tests cover our side of the
+  Whisper on real audio and ElevenLabs output. These need paid accounts; the tests cover our side of the
   contract with fakes and `scripts/simulate_call.py` replays a call end-to-end.
 
 

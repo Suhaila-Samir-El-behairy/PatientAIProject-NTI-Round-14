@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from threading import Lock
-from typing import Any, Callable
+from typing import Any
 
 GENESIS = "0" * 64
 
@@ -48,7 +49,7 @@ class AuditLog:
         with self._lock:
             prev = self._entries[-1].entry_hash if self._entries else GENESIS
             body = {
-                "ts": datetime.now(timezone.utc).isoformat(), "actor": actor, "action": action,
+                "ts": datetime.now(UTC).isoformat(), "actor": actor, "action": action,
                 "agent": agent, "tool": tool, "input_hash": _hash(input),
                 "output_hash": _hash(output), "prev_hash": prev,
             }

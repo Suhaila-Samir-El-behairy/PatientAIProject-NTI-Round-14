@@ -8,7 +8,7 @@ patient picks (booking always needs the patient's confirmation).
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from apps.agents.base import Agent
 from apps.agents.shared.calendar import MockCalendar, SlotUnavailableError
@@ -33,7 +33,7 @@ class SchedulingAgent(Agent):
                               else get_settings().slot_lead_minutes)
 
     def _trace(self, state: SessionState, decision: str, **extra) -> None:
-        state.trace.append({"agent": self.name, "ts": datetime.now(timezone.utc).isoformat(),
+        state.trace.append({"agent": self.name, "ts": datetime.now(UTC).isoformat(),
                             "decision": decision, **extra})
 
     async def run(self, state: SessionState) -> SessionState:

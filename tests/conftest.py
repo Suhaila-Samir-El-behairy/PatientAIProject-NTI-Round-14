@@ -11,8 +11,8 @@ from apps.agents.orchestrator import Orchestrator
 from apps.agents.scheduling import SchedulingAgent
 from apps.agents.session_store import InMemorySessionStore
 from apps.agents.shared.calendar import MockCalendar
-from apps.agents.shared.pager import MockPager
 from apps.agents.shared.guardrails import get_detector
+from apps.agents.shared.pager import MockPager
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.shared.schemas import SymptomSet
 from apps.agents.triage import TriageAgent

@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "ruff==0.16.9"
+      - run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: patientai
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: patientai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U patientai"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Also runs the storage tests against a real Postgres (they use SQLite otherwise).
+      PATIENTAI_TEST_DATABASE_URL: postgresql+psycopg://patientai:ci-only-password@localhost:5432/patientai_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -e ".[dev,postgres]"
+      # No API keys in CI: the LLM is mocked or the keyword fallback runs.
+      - run: pytest -q
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # scan the whole history, not only the last commit
+      - name: gitleaks
+        run: |
+          curl -sSL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz
+          tar xzf gitleaks.tgz gitleaks
+          ./gitleaks git . --redact --verbose

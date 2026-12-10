@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("STAFF_API_KEY", "demo-staff-key")
 os.environ.setdefault("MOCK_PAGER_AUTO_ACK_SECONDS", "3")
 os.environ.setdefault("LOG_LEVEL", "WARNING")
-os.environ.setdefault("PILOT_HOSPITAL_NAME", "NTI Demo Hospital")
+os.environ.setdefault("PILOT_HOSPITAL_NAME", "PatientAI Demo Hospital")
 
 from fastapi.testclient import TestClient  # noqa: E402
 

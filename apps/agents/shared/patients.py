@@ -8,10 +8,10 @@ from __future__ import annotations
 import copy
 import json
 import re
-from datetime import date, datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, date, datetime
 from pathlib import Path
 from threading import Lock
-from typing import Callable
 
 from apps.agents.shared.audit import AuditLog
 
@@ -47,12 +47,12 @@ class PatientRepository:
             self._persist(copy.deepcopy(self._by_id[patient_id]))
 
     @classmethod
-    def from_file(cls, path: str | Path = DEFAULT_PATH, audit: AuditLog | None = None) -> "PatientRepository":
+    def from_file(cls, path: str | Path = DEFAULT_PATH, audit: AuditLog | None = None) -> PatientRepository:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(data["patients"], audit)
 
     @classmethod
-    def from_database(cls, db, audit: AuditLog, seed_path: str | Path | None = DEFAULT_PATH) -> "PatientRepository":
+    def from_database(cls, db, audit: AuditLog, seed_path: str | Path | None = DEFAULT_PATH) -> PatientRepository:
         """Load from the encrypted ``patients`` table; seed it from the synthetic file on first start."""
         records = db.load_patients()
         if not records and seed_path:
@@ -98,7 +98,7 @@ class PatientRepository:
         return bool(p) and any(c["scope"] == scope and not c.get("revoked_at") for c in p["consent"])
 
     def record_consent(self, patient_id: str, scope: str = "clinical", granted: bool = True) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._lock:
             p = self._by_id[patient_id]
             if granted:
@@ -113,7 +113,7 @@ class PatientRepository:
 
     def withdraw_consent(self, patient_id: str, scope: str = "clinical", *, by: str = "patient") -> bool:
         """Revoke active consent for ``scope``. Returns False if there was none to revoke."""
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._lock:
             p = self._by_id.get(patient_id)
             active = [c for c in (p["consent"] if p else []) if c["scope"] == scope and not c.get("revoked_at")]
@@ -146,7 +146,7 @@ class PatientRepository:
         """
         if not self.exists(patient_id):
             raise KeyError(patient_id)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._lock:
             p = self._by_id[patient_id]
             for c in p["consent"]:

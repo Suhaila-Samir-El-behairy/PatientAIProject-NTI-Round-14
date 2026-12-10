@@ -6,7 +6,7 @@
 | Version assessed | 0.5.0 (Phase 5) |
 | Legal frame | Egypt Personal Data Protection Law No. 151 of 2020 and its executive regulations |
 | Status | **Draft by the project team. Must be reviewed by the hospital's data protection officer (DPO) and legal counsel before any real patient data is processed.** |
-| Scope of this pilot | **Synthetic data only** (`data/synthetic/`). No real patient is processed in the diploma pilot. |
+| Scope of this pilot | **Synthetic data only** (`data/synthetic/`). No real patient is processed in the pilot. |
 
 > This document is a student project deliverable. It is not legal advice. It follows the structure
 > of a standard DPIA (describe, assess necessity, identify risks, mitigate, sign off) and maps it to
