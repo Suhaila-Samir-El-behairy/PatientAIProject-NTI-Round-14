@@ -13,7 +13,7 @@ from apps.agents.session_store import InMemorySessionStore
 from apps.agents.shared.calendar import MockCalendar
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.pager import MockPager
-from apps.agents.shared.patients import PatientRepository
+from apps.agents.shared.patients import DEFAULT_PATH as PATIENTS_SEED, PatientRepository
 from apps.agents.triage import TriageAgent
 from apps.rag.embedder import get_embedder
 from apps.rag.episodes import EpisodeIndex
@@ -45,10 +45,24 @@ def build_services(calendar: MockCalendar | None = None, store: InMemorySessionS
     settings = get_settings()
     embedder = get_embedder()
     client = get_client()
-    repo = PatientRepository.from_file()
-    episodes = EpisodeIndex(client, embedder)
+    if settings.database_url:
+        # Encrypted Postgres storage: patients, sessions and the audit log survive restarts.
+        from apps.agents.shared.audit import AuditLog
+        from apps.storage.db import Database
+        db = Database.from_settings()
+        audit = AuditLog(db.load_audit(), sink=db.append_audit)
+        repo = PatientRepository.from_database(
+            db, audit, seed_path=PATIENTS_SEED if settings.seed_synthetic_patients else None)
+        store = store or InMemorySessionStore(db=db)
+        calendar = calendar or MockCalendar.from_file(
+            appointments=db.load_appointments(), persist=db.save_appointment)
+    else:
+        repo = PatientRepository.from_file()
+        store = store or InMemorySessionStore()
+    # Episode memory is rebuilt at every start from the patient records, in memory only,
+    # so visit summaries (health data) never sit unencrypted in the Chroma directory.
+    episodes = EpisodeIndex(get_client(ephemeral=True), embedder)
     episodes.add(repo.all_episodes())
-    store = store or InMemorySessionStore()
     calendar = calendar or MockCalendar.from_file()
     roster = json.loads(Path(settings.doctors_path).read_text(encoding="utf-8"))
     pager = MockPager(roster["contacts"], roster["escalation_chains"], repo.audit, calendar.clock,

@@ -60,7 +60,7 @@ Patients and their companions who contact the hospital by web chat, phone or SMS
 | Google (Gemini API) | Conversation text for symptom extraction | Outside Egypt | Processor, **cross-border transfer** |
 | Twilio | Phone number, call audio and speech text, SMS content | Outside Egypt | Processor, **cross-border transfer** |
 | ElevenLabs (optional) | Text of replies to be spoken | Outside Egypt | Processor, cross-border transfer |
-| Hosting provider | All of the above at rest | Should be in Egypt | Processor |
+| Hosting provider | All of the above at rest: encrypted rows in Postgres; the key is held separately | Should be in Egypt | Processor |
 
 ## 2. Necessity and proportionality
 
@@ -70,8 +70,8 @@ Patients and their companions who contact the hospital by web chat, phone or SMS
 | Purpose limitation | Data is used only for triage, booking and escalation. There is no marketing, and no model training on patient data. |
 | Data minimisation | <ul><li>The SBAR summary holds only what the clinician needs.</li><li>The SMS holds no clinical content.</li><li>Logs mask phone numbers and contain no message text.</li><li>Metrics are aggregate counts only.</li><li>The staff trace contains decisions, not messages.</li></ul> |
 | Accuracy | The patient record is the source of truth. The assistant does not edit clinical history. |
-| Storage limitation | <ul><li>Idle sessions are closed after 30 min and **deleted after 24 h** from the session store.</li><li>The audit log keeps hashes for 5 years (planned retention).</li><li>The SMS outbox exists only in development.</li></ul> |
-| Integrity and confidentiality | <ul><li>TLS everywhere.</li><li>Signed Twilio webhooks.</li><li>Personal staff tokens with roles (clinician, reception, admin), stored hashed, every call audited by name, failed logins throttled. SSO is planned.</li><li>Phone verification before a file is opened.</li><li>A hash-chained audit log.</li><li>Rate limiting.</li></ul> |
+| Storage limitation | <ul><li>Idle sessions are closed after 30 min and **deleted after 24 h** from the session store and the database.</li><li>The audit log keeps hashes for 5 years (planned retention).</li><li>The SMS outbox exists only in development.</li></ul> |
+| Integrity and confidentiality | <ul><li>TLS everywhere.</li><li>Signed Twilio webhooks.</li><li>Encryption at rest: every patient record, session and appointment is AES-256-GCM encrypted per row with a key kept outside the database. Phone numbers are stored only as keyed hashes. Keys can be rotated.</li><li>Personal staff tokens with roles (clinician, reception, admin), stored hashed, every call audited by name, failed logins throttled. SSO is planned.</li><li>Phone verification before a file is opened.</li><li>A hash-chained audit log.</li><li>Rate limiting.</li></ul> |
 | Data subject rights | <ul><li>**Withdraw consent:** built. The patient says it to the assistant at any step (chat, SMS or voice, Arabic, English or Franco-Arabic), or reception uses `POST /admin/patients/{id}/consent/withdraw`. The loaded profile is dropped and the session closes.</li><li>**Access:** built. Reception uses `GET /admin/patients/{id}/export` after checking identity.</li><li>**Erasure:** built as a soft delete (`DELETE /admin/patients/{id}`). Only a tombstone (id, erasure time, consent log) is kept, and episode memory and stored sessions are removed. Erasure is refused while a page is open. A scheduled hard delete and the legal-hold rules for medical records still need the DPO's decision.</li><li>Every call is audited.</li></ul> |
 | Transparency | <ul><li>The consent question explains what is used, why, and that the patient can withdraw.</li><li>Every triage answer says it is not a diagnosis.</li><li>The voice greeting says the assistant is automated, not a doctor.</li></ul> |
 
@@ -91,7 +91,9 @@ Likelihood and severity are rated Low, Medium or High. The residual rating is th
 | R8 | Forged Twilio webhooks inject fake calls or SMS | Low | Medium | <ul><li>Every webhook needs a valid `X-Twilio-Signature`.</li><li>Webhooks are off with no token.</li></ul> | Low |
 | R9 | Page not acknowledged, so an emergency is not followed up | Low | High | <ul><li>30 s SLA watchdog walks the on-call chain to the charge nurse.</li><li>Alert `PageUnacknowledged`.</li><li>The patient is always told to call 123.</li></ul> | Low–Medium |
 | R10 | The patient over-trusts the assistant | Medium | Medium | <ul><li>"Not a diagnosis" on every answer.</li><li>Automated-assistant disclosure.</li><li>Human handoff at any time ("عايز اكلم حد").</li></ul> | Low |
-| R11 | Session data kept too long in memory | Low | Low | Idle close after 30 min; purge after 24 h. | Low |
+| R11 | Session data kept too long | Low | Low | Idle close after 30 min; purge after 24 h, in memory and in the database. | Low |
+| R13 | Database copy or backup leaks | Medium | High | <ul><li>Rows are encrypted in the application (AES-256-GCM, bound to their row), so a dump, backup or stolen disk shows only ciphertext and hashes.</li><li>The key is not in the database.</li><li>Tested: no names, phones, conditions or messages in the raw tables.</li></ul> | Low, **if the key is kept apart from backups** |
+| R14 | Encryption key lost, so records cannot be read | Low | High | <ul><li>Second copy of the key outside the server (runbook §5).</li><li>Rotation keeps old keys until every row is re-encrypted.</li><li>`keys status` shows which key each row needs.</li></ul> | Low–Medium (depends on the hospital's key custody) |
 | R12 | Children's data | Medium | Medium | <ul><li>Same consent through the parent.</li><li>Paediatric routing.</li><li>No extra data collected.</li></ul> | Low |
 
 ## 4. Measures still required before real patients (action plan)
@@ -103,7 +105,8 @@ Likelihood and severity are rated Low, Medium or High. The residual rating is th
 | Independent (manual) red-team and penetration test | Security | Not started |
 | Replace the staff API key with hospital SSO and per-user roles; audit staff access | IT | **Per-user roles and audit done** (personal tokens). Hospital SSO still planned |
 | Patient rights endpoints (export, erase, withdraw consent by voice or chat) | Dev team | **Done** (staff endpoints and in-conversation withdrawal; patient self-service export and hard-delete schedule remain) |
-| Encrypted persistent storage (Postgres + pgvector, column encryption) instead of memory | Dev team | Planned |
+| Encrypted persistent storage (Postgres + pgvector, column encryption) instead of memory | Dev team | **Done** for patients, sessions, appointments and audit log (Postgres; AES-256-GCM per row; key rotation). Pages remain in memory, and episode search stays in an in-memory index rebuilt at start (pgvector not used) |
+| Key custody: who holds the second copy of the encryption key, and rotation schedule | DPO / IT | Not started |
 | Data processing agreements with Google, Twilio and ElevenLabs | Hospital legal | Not started |
 | Retention schedule for audit logs and recordings approved by the DPO | DPO | Not started |
 

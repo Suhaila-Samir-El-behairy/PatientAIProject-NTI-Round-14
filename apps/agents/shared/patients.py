@@ -11,6 +11,7 @@ import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 from threading import Lock
+from typing import Callable
 
 from apps.agents.shared.audit import AuditLog
 
@@ -32,15 +33,34 @@ def age_from_dob(dob: str | None, today: date | None = None) -> int | None:
 
 
 class PatientRepository:
-    def __init__(self, patients: list[dict], audit: AuditLog | None = None):
+    def __init__(self, patients: list[dict], audit: AuditLog | None = None,
+                 persist: Callable[[dict], None] | None = None):
+        """``persist``: called with a patient's full record after every change
+        (write-through to the encrypted database, apps/storage)."""
         self._by_id = {p["patient_id"]: copy.deepcopy(p) for p in patients}
         self._lock = Lock()
         self.audit = audit or AuditLog()
+        self._persist = persist
+
+    def _save(self, patient_id: str) -> None:
+        if self._persist:
+            self._persist(copy.deepcopy(self._by_id[patient_id]))
 
     @classmethod
     def from_file(cls, path: str | Path = DEFAULT_PATH, audit: AuditLog | None = None) -> "PatientRepository":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(data["patients"], audit)
+
+    @classmethod
+    def from_database(cls, db, audit: AuditLog, seed_path: str | Path | None = DEFAULT_PATH) -> "PatientRepository":
+        """Load from the encrypted ``patients`` table; seed it from the synthetic file on first start."""
+        records = db.load_patients()
+        if not records and seed_path:
+            records = json.loads(Path(seed_path).read_text(encoding="utf-8"))["patients"]
+            db.save_patients(records)
+            audit.record("system", "seed_patients", input={"source": str(seed_path)},
+                         output={"count": len(records)})
+        return cls(records, audit, persist=db.save_patient)
 
     # -- identity (non-clinical, allowed before consent) -------------------- #
     def lookup(self, *, phone: str | None = None, patient_id: str | None = None,
@@ -67,6 +87,7 @@ class PatientRepository:
                 "language": language, "conditions": [], "allergies": [], "medications": [],
                 "consent": [], "episodes": [],
             }
+            self._save(pid)
         self.audit.record("system", "register_patient", tool="register", input={"phone": phone},
                           output={"patient_id": pid})
         return self.lookup(patient_id=pid)[0]
@@ -86,6 +107,7 @@ class PatientRepository:
                 for c in p["consent"]:
                     if c["scope"] == scope and not c.get("revoked_at"):
                         c["revoked_at"] = now
+            self._save(patient_id)
         self.audit.record(f"patient:{patient_id}", "consent_granted" if granted else "consent_denied",
                           input={"scope": scope})
 
@@ -97,6 +119,8 @@ class PatientRepository:
             active = [c for c in (p["consent"] if p else []) if c["scope"] == scope and not c.get("revoked_at")]
             for c in active:
                 c["revoked_at"] = now
+            if active:
+                self._save(patient_id)
         self.audit.record(f"{by}:{patient_id}" if by == "patient" else by, "consent_withdrawn",
                           input={"patient_id": patient_id, "scope": scope}, output={"revoked": len(active)})
         return bool(active)
@@ -128,6 +152,7 @@ class PatientRepository:
             for c in p["consent"]:
                 c["revoked_at"] = c.get("revoked_at") or now
             self._by_id[patient_id] = {"patient_id": patient_id, "erased_at": now, "consent": p["consent"]}
+            self._save(patient_id)
         self.audit.record(by, "erase_patient", tool="erase", input={"patient_id": patient_id})
         return {"patient_id": patient_id, "erased_at": now}
 
@@ -150,6 +175,7 @@ class PatientRepository:
             raise ValueError(f"fields not allowed in update_profile: {sorted(bad)}")
         with self._lock:
             self._by_id[patient_id].update(fields)
+            self._save(patient_id)
         self.audit.record(f"agent:{agent}", "update_profile", agent=agent, tool="update_profile",
                           input={"patient_id": patient_id, "fields": sorted(fields)})
         return self.lookup(patient_id=patient_id)[0]
@@ -162,6 +188,7 @@ class PatientRepository:
             ep = {"episode_id": f"E{patient_id[1:]}-{len(eps) + 1}",
                   "date": date.today().isoformat(), "summary": summary}
             eps.append(ep)
+            self._save(patient_id)
         self.audit.record(f"agent:{agent}", "add_episode", agent=agent, tool="add_episode",
                           input={"patient_id": patient_id}, output=ep)
         return ep

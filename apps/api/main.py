@@ -39,6 +39,8 @@ async def lifespan(_: FastAPI):
     configure_logging(s.log_level, s.log_format)
     if not s.staff_api_key:
         log.warning("STAFF_API_KEY is not set: staff endpoints (/pages, /admin) are disabled")
+    log.info("storage: %s", "encrypted database" if s.database_url else
+             "in memory (set DATABASE_URL to keep data across restarts)")
     sweeper = asyncio.create_task(_session_sweeper())
     yield
     sweeper.cancel()

@@ -23,9 +23,14 @@ dependencies = [
   "python-multipart>=0.0.9",  # form-encoded Twilio webhooks
   "httpx>=0.27.0",         # ElevenLabs TTS, Twilio recording download
   "prometheus-client>=0.20.0",  # /metrics for Prometheus + Grafana
+  "SQLAlchemy>=2.0.30",     # persistent storage (apps/storage); SQLite in tests
+  "cryptography>=42.0.0",   # AES-256-GCM field encryption of health data at rest
 ]
 
 [project.optional-dependencies]
+postgres = [
+  "psycopg[binary]>=3.2",   # DATABASE_URL=postgresql+psycopg://...
+]
 voice-local = [
   "faster-whisper>=1.0.0", # local Whisper ASR (VOICE_ASR=whisper); downloads the model on first use
 ]

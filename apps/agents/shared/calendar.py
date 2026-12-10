@@ -1,7 +1,8 @@
 """Mock calendar (docs section 8.1: "JSON file of doctor slots").
 
 Slots are generated on the fly from each doctor's weekly clinic hours, in the
-hospital's local time zone. Bookings live in memory. The method names match
+hospital's local time zone. Bookings live in memory, written through to the
+encrypted ``appointments`` table when a ``persist`` hook is given (apps/storage). The method names match
 the Scheduling Agent tools (find_slots / book_slot / cancel_slot), so a real
 HIS / Google Calendar adapter can replace this later.
 """
@@ -49,6 +50,16 @@ class Appointment:
     slot: Slot
     status: str = "booked"     # booked | cancelled
 
+    def as_dict(self) -> dict:
+        return {"appointment_id": self.appointment_id, "patient_id": self.patient_id,
+                "status": self.status, "slot": self.slot.as_dict()}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Appointment":
+        slot = {**d["slot"], "start": datetime.fromisoformat(d["slot"]["start"]),
+                "end": datetime.fromisoformat(d["slot"]["end"])}
+        return cls(d["appointment_id"], d["patient_id"], Slot(**slot), d["status"])
+
 
 def system_clock(tz: str | None = None) -> Clock:
     zone = ZoneInfo(tz or get_settings().timezone)
@@ -56,7 +67,8 @@ def system_clock(tz: str | None = None) -> Clock:
 
 
 class MockCalendar:
-    def __init__(self, config: dict, clock: Clock | None = None):
+    def __init__(self, config: dict, clock: Clock | None = None,
+                 appointments: list[dict] | None = None, persist: Callable[[Appointment], None] | None = None):
         self.tz = ZoneInfo(config.get("timezone", get_settings().timezone))
         self.slot_minutes = int(config.get("slot_minutes", 20))
         self.doctors = {d["doctor_id"]: d for d in config["doctors"]}
@@ -65,11 +77,18 @@ class MockCalendar:
         self._booked_slots: set[str] = set()
         self._holds: dict[str, tuple[str, datetime]] = {}   # slot_id -> (holder, expires_at)
         self._lock = Lock()
+        self._persist = persist
+        for d in appointments or []:                       # bookings saved before a restart
+            appt = Appointment.from_dict(d)
+            self._appointments[appt.appointment_id] = appt
+            if appt.status == "booked":
+                self._booked_slots.add(appt.slot.slot_id)
 
     @classmethod
-    def from_file(cls, path: str | Path | None = None, clock: Clock | None = None) -> "MockCalendar":
+    def from_file(cls, path: str | Path | None = None, clock: Clock | None = None,
+                  **kw) -> "MockCalendar":
         path = Path(path or get_settings().doctors_path)
-        return cls(json.loads(path.read_text(encoding="utf-8")), clock)
+        return cls(json.loads(path.read_text(encoding="utf-8")), clock, **kw)
 
     # ------------------------------------------------------------------ #
     def _slots_for_day(self, doc: dict, day: date) -> list[Slot]:
@@ -156,6 +175,8 @@ class MockCalendar:
             if slot is None or slot.start < self.clock():
                 raise SlotUnavailableError(slot_id)
             appt = Appointment(f"A{len(self._appointments) + 1:05d}", patient_id, slot)
+            if self._persist:
+                self._persist(appt)        # saved before it counts: a failed write books nothing
             self._appointments[appt.appointment_id] = appt
             self._booked_slots.add(slot_id)
             for k in [k for k, (h, _) in self._holds.items() if h == holder] if holder else []:
@@ -168,6 +189,8 @@ class MockCalendar:
             if not appt or appt.status != "booked":
                 return False
             appt.status = "cancelled"
+            if self._persist:
+                self._persist(appt)
             self._booked_slots.discard(appt.slot.slot_id)
             return True
 

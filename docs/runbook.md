@@ -8,7 +8,10 @@ Alert names below match `infra/prometheus/alerts.yml`.
 ```bash
 cp .env.example .env            # fill GOOGLE_API_KEY, Twilio settings
 python scripts/staff_users.py add it.admin admin   # first staff user; token is printed once
-docker compose up -d --build    # API on :8000
+docker compose up -d --build    # API on :8000 (data in memory)
+# or, keeping data across restarts (encrypted Postgres; set DATABASE_URL, POSTGRES_PASSWORD,
+# DATA_ENCRYPTION_KEY in .env first, see §5 "Storage and keys"):
+docker compose --profile postgres up -d --build
 docker compose --profile observability up -d   # + Prometheus :9090, Grafana :3000
 curl -s localhost:8000/health   # {"status":"ok"}
 docker compose logs -f api      # JSON logs, phone numbers masked
@@ -18,7 +21,7 @@ docker compose down
 Without Docker:
 
 ```bash
-pip install -e ".[dev]" && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+pip install -e ".[dev,postgres]" && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### Before a demo or a go-live
@@ -129,14 +132,45 @@ Clinicians acknowledge pages as themselves, reception handles patient data reque
 | Change the LLM model | Set `LLM_MODEL` in `.env`, run the triage eval with a key (`python -m apps.eval.ragas_eval`), then restart |
 | Load test | `python scripts/load_test.py`, which runs in-process, or Locust against a server (`scripts/locustfile.py`) |
 
+### Storage and keys
+
+With `DATABASE_URL` set, patients, sessions, appointments and the audit log are stored in Postgres.
+At startup the API logs `storage: encrypted database`.
+
+- **What is encrypted:** each patient record, session (including the conversation text) and appointment
+  is one AES-256-GCM ciphertext per row.
+- **Phone numbers:** never stored in clear. Lookups use a keyed hash.
+- **Audit log:** stored as is, because it holds only hashes and ids.
+- **Episode memory:** rebuilt in memory at every start from the encrypted patient rows, so the `.chroma`
+  folder only holds the knowledge base.
+
+| Task | How |
+| --- | --- |
+| First key | `python -m apps.storage.keys new` and put the result in `DATA_ENCRYPTION_KEY`. **Keep a second copy outside the server** (secrets manager or sealed envelope with the DPO). Without the key the data cannot be read by anyone, including us |
+| Check which keys the rows use | `python -m apps.storage.keys status` |
+| Rotate the key (yearly, or at once if it may have leaked) | 1. Generate a new key. 2. Put it in `DATA_ENCRYPTION_KEY` and the old one in `DATA_ENCRYPTION_OLD_KEYS`. 3. Restart. 4. Run `python -m apps.storage.keys rotate`. 5. Run `status`, which must show only the new id. 6. Remove the old key and restart. Open SMS/voice conversations restart after a rotation because their channel links are dropped |
+| Backup | `docker compose exec db pg_dump -U patientai patientai > backup.sql`. The dump is encrypted data plus the audit log; it is useless without the key, so store the key **separately** |
+| Restore | `psql` the dump into an empty database, then start the API with the same key |
+| First start with an empty database | The synthetic patients are loaded once (`SEED_SYNTHETIC_PATIENTS=true`). Set it to `false` for a database that must start empty |
+
 ## 6. Data and incidents
 
 - **Sessions:**
-  - stored in memory, so a restart loses ongoing conversations (patients start again);
+  - with a database, they survive a restart and the conversation continues; without one they are lost
+    and patients start again;
   - idle sessions close after 30 min;
-  - closed sessions are deleted after 24 h.
-- **Bookings and pages:** in memory in the pilot. Export them before a planned restart if they are needed.
-- **Audit log:** hash-chained. Verify it with `AuditLog.verify()`; a broken chain means tampering or a bug, so treat it as an incident.
+  - closed sessions are deleted after 24 h, from the database too.
+- **Bookings:** with a database, they survive restarts, so a booked slot stays taken. Slot holds (5 min) are not kept.
+- **Pages are not persisted.** The pager and its 30 s watchdog live in memory. If the API restarts while
+  a page is open, the startup log says `emergency page(s) were open at restart and are no longer tracked`.
+  Then:
+  1. Find those sessions in `GET /admin/sessions` (escalation status `open`).
+  2. Call the patients and the on-call doctor by phone.
+  3. Avoid restarts while pages are open.
+- **Audit log:** hash-chained and, with a database, stored in `audit_log`. Every start continues the
+  same chain. Check it with `AuditLog.verify()` (for example in `python -c` after `build_services()`).
+  A broken chain means rows were changed or deleted in the database, so treat it as an incident.
+- **Lost encryption key:** the encrypted rows cannot be recovered. Restore the key from its second copy.
 - **Suspected data breach:**
   1. Stop the API.
   2. Keep the logs.

@@ -66,6 +66,7 @@ python scripts/simulate_call.py                    # type what the caller says (
 | 3. Scheduling + Escalation | Done: mock calendar (10 clinics, Cairo time, Sun–Thu + Sat), slot proposal + booking by band window, specialty routing with GP fallback, mock pager with SBAR summary and 30 s SLA watchdog walking the on-call chain, staff `/pages` endpoints, output guardrail on every reply, golden journeys (green/yellow/orange/red) end-to-end |
 | 4. Voice + SMS | Done: Twilio voice webhooks (Egyptian-Arabic speech in, spoken replies out, re-prompts on silence / low confidence, emergency bridge to on-call), inbound SMS conversations, Communication agent sending ≤2-segment booking SMS, webhook signature checks, Whisper + ElevenLabs adapters, call simulator. Real calls need your Twilio account (see below) |
 | 5. Eval + Hardening | Done: evaluation report for every pass criterion ([results](docs/evaluation-report.md)), held-out gold cases (52 total, 98% agreement, 0 under-triage), offline RAG eval, automated red team (61 cases, 6 categories) and the fixes it drove (Franco-Arabic and paraphrased red flags, overdose category, prescription/dose guardrail, SMS code before opening a chat patient's file), keyword fallback when the LLM is down, slot holds for concurrent patients, staff API key (now per-user tokens with roles), rate limit, idle-session expiry, Prometheus metrics + Grafana dashboard + alerts, redacted JSON logs, staff session traces, load test (p95 1.4 s at 50 users), DPIA, runbook, demo script |
+| After Phase 5 | Prometheus run against the live API; patient data rights (withdraw consent in conversation, export, erasure); per-user staff accounts with roles; **encrypted persistent storage** (`DATABASE_URL`: Postgres, AES-256-GCM per row, key rotation, conversations and bookings survive restarts; tested on Postgres 16) |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 > Still **not done**: clinician sign-off, a manual red team, and the PDPC licence and cross-border
@@ -83,6 +84,7 @@ and the action plan in [docs/dpia.md](docs/dpia.md).
 | Triage accuracy end to end with Gemini (target > 90% agreement, < 1% under-triage) | Current results use the gold cases' expected symptoms in place of the LLM | With a key, run the 52 gold texts through `/chat` (or extend `apps/eval/triage_accuracy.py` to call the LLM extractor) and compare bands |
 | Voice turn latency (target < 1.5 s) | Needs real Twilio calls | Time from end of speech to start of reply in the Twilio call logs / `patientai_http_request_seconds{route="/voice/turn"}` |
 | Load with the real LLM | The load test simulates the LLM with a 1 s delay | `pip install '.[load]'`, then run Locust (`scripts/locustfile.py`) against a server with the key |
+| Postgres in Docker (`--profile postgres`) | No Docker daemon here. The storage itself **was run** on a local Postgres 16 server: the test suite with `PATIENTAI_TEST_DATABASE_URL`, plus a manual stop and restart of the API in the middle of a conversation | `docker compose --profile postgres up -d --build`, chat, `docker compose restart api`, continue the chat |
 | Grafana UI | Grafana download is blocked here. **Prometheus itself was run** (2026-12-10, Prometheus 3.5.0 binary against the live API): the target was up; `promtool` passed the config and rules; all 15 dashboard queries ran without error; all 5 alert rules were healthy; `PageUnacknowledged` fired after 13 unanswered pages; `LLMDegradedMode` went to pending in keyword mode | `docker compose --profile observability up`, run `python scripts/check_observability.py`, open Grafana on :3000 and check that the panels render |
 | Real phone calls | Needs a Twilio account and number | Follow "Real phone calls (Twilio)" above and call the number |
 | Twilio recognition of Egyptian Arabic (`ar-EG`) | Needs real calls | Call with typical phrases; check `SpeechResult` / `Confidence` in the Twilio call log; tune `VOICE_MIN_CONFIDENCE` |
@@ -104,6 +106,7 @@ apps/
   rag/        Embedder, indexer, retriever, reranker
   channels/   Twilio voice/SMS, ASR/TTS
   eval/       Ragas, triage accuracy, conversation traces
+  storage/    Encrypted Postgres storage: cipher, tables, key tools
 data/         Synthetic patients, knowledge base, gold eval cases
 tests/        unit / integration / e2e
 ```

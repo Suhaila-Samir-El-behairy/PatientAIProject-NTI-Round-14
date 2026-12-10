@@ -822,7 +822,7 @@ The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_ba
 
 | Control                  | Implementation                                              |
 | ------------------------ | ----------------------------------------------------------- |
-| Encryption at rest       | Postgres disk encryption + column encryption for clinical fields, encrypted vector store volume |
+| Encryption at rest       | Built: application-level AES-256-GCM per row (patients, sessions, appointments), keyed-hash phone index, key rotation (`apps/storage`); episode vectors rebuilt in memory at start. Production adds disk encryption and a managed key store |
 | Encryption in transit    | TLS 1.3 everywhere                                          |
 | Auth (patient)           | Phone OTP, 5-min TTL                                        |
 | Auth (staff)             | Pilot: personal tokens (hashed, rotatable) per staff member; production: OAuth 2.0 via hospital SSO |

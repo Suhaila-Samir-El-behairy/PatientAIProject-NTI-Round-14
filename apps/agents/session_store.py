@@ -1,4 +1,5 @@
-"""Session state storage. In-memory for the pilot; Redis later (docs section 4)."""
+"""Session state storage: in memory, written through to the encrypted ``sessions``
+table when a database is given (apps/storage), so a restart keeps conversations."""
 from __future__ import annotations
 
 import asyncio
@@ -10,18 +11,49 @@ from apps.agents.shared.schemas import EscalationOutput, SessionState
 
 
 class InMemorySessionStore:
-    def __init__(self) -> None:
+    def __init__(self, db=None) -> None:
         self._sessions: dict[str, SessionState] = {}
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._escalations: dict[str, EscalationOutput] = {}   # latest watchdog update per session
-        self._aliases: dict[str, str] = {}   # channel key (e.g. "sms:010...", "call:CA...") -> session_id
+        # channel key (e.g. "sms:010...", "call:CA...") -> session_id. With a database the key
+        # is kept only as its keyed hash, because it contains the phone number.
+        self._aliases: dict[str, str] = {}
         self._touched: dict[str, float] = {}  # session_id -> monotonic time of last save
+        self._db = db
+        # Sessions restored with a page still open: the pager and its watchdog live in memory,
+        # so that page was lost in the restart. Staff must call these patients (runbook).
+        self.restored_open_pages: set[str] = set()
+        if db is not None:
+            now = time.monotonic()
+            for raw in db.load_sessions():
+                state = SessionState.model_validate_json(raw)
+                self._sessions[state.session_id] = state
+                self._touched[state.session_id] = now      # idle timers restart after a restart
+                if state.escalation is not None and state.escalation.status == "open":
+                    self.restored_open_pages.add(state.session_id)
+            self._aliases = db.load_aliases()
+            if self.restored_open_pages:
+                import logging
+                logging.getLogger("patientai.sessions").error(
+                    "%d emergency page(s) were open at restart and are no longer tracked: "
+                    "call these patients (GET /admin/sessions)", len(self.restored_open_pages))
+
+    def _alias_key(self, key: str) -> str:
+        return self._db.alias_index(key) if self._db is not None else key
 
     def get_alias(self, key: str) -> str | None:
-        return self._aliases.get(key)
+        return self._aliases.get(self._alias_key(key))
 
     def set_alias(self, key: str, session_id: str) -> None:
-        self._aliases[key] = session_id
+        k = self._alias_key(key)
+        self._aliases[k] = session_id
+        if self._db is not None:
+            self._db.save_alias(k, session_id)
+
+    def _persist(self, state: SessionState) -> None:
+        if self._db is not None:
+            self._db.save_session(state.session_id, state.patient.patient_id, state.end_session,
+                                  state.model_dump_json())
 
     def lock(self, session_id: str) -> asyncio.Lock:
         """One turn at a time per session, so two messages can't race."""
@@ -37,6 +69,7 @@ class InMemorySessionStore:
         self._merge_escalation(state)
         self._sessions[state.session_id] = state
         self._touched[state.session_id] = time.monotonic()
+        self._persist(state)
 
     def __len__(self) -> int:
         return len(self._sessions)
@@ -46,11 +79,14 @@ class InMemorySessionStore:
 
     def _drop(self, sid: str) -> None:
         del self._sessions[sid]
+        self.restored_open_pages.discard(sid)
         self._touched.pop(sid, None)
         self._escalations.pop(sid, None)
         self._locks.pop(sid, None)
         for k in [k for k, v in self._aliases.items() if v == sid]:
             del self._aliases[k]
+        if self._db is not None:
+            self._db.delete_session(sid)
 
     def forget_patient(self, patient_id: str) -> list[str]:
         """Erasure: delete every stored session of one patient. Returns the deleted ids."""
@@ -69,7 +105,8 @@ class InMemorySessionStore:
             idle = now - self._touched.get(sid, now)
             if self._locks[sid].locked():
                 continue
-            esc_open = state.escalation is not None and state.escalation.status == "open"
+            esc_open = (state.escalation is not None and state.escalation.status == "open"
+                        and sid not in self.restored_open_pages)
             if idle >= purge_seconds and not esc_open:
                 self._drop(sid)
                 purged.append(sid)
@@ -78,6 +115,7 @@ class InMemorySessionStore:
                 state.trace.append({"agent": "orch", "ts": datetime.now(timezone.utc).isoformat(),
                                     "step": state.current_step, "decision": "end_session",
                                     "reason": f"idle for {int(idle)} s"})
+                self._persist(state)
                 closed.append(sid)
         if closed:
             from apps.observability import metrics
@@ -93,6 +131,7 @@ class InMemorySessionStore:
             metrics.record_escalation_update(escalation)
         if session_id in self._sessions:
             self._merge_escalation(self._sessions[session_id])
+            self._persist(self._sessions[session_id])
 
     def _merge_escalation(self, state: SessionState) -> None:
         # A watchdog update can arrive before the turn that created the page is saved:

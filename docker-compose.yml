@@ -11,8 +11,25 @@ services:
     volumes:
       - .:/app
     command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000 --reload
-    # Postgres + pgvector is the production data layer (docs section 7); the pilot
-    # keeps patients, calendar and sessions in memory with synthetic data.
+    # Data is in memory unless DATABASE_URL is set. For the encrypted Postgres store:
+    #   docker compose --profile postgres up -d
+    # with DATABASE_URL=postgresql+psycopg://patientai:${POSTGRES_PASSWORD}@db:5432/patientai
+    # and DATA_ENCRYPTION_KEY in .env (python -m apps.storage.keys new).
+
+  db:
+    image: postgres:16
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: patientai
+      POSTGRES_USER: patientai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}   # empty = postgres refuses to start: set it in .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U patientai -d patientai"]
+      interval: 5s
+      retries: 10
+    # No published port: only the api container reaches it.
 
   # Monitoring (docs section 10): docker compose --profile observability up
   prometheus:
@@ -36,3 +53,6 @@ services:
     ports:
       - "3000:3000"
     depends_on: [prometheus]
+
+volumes:
+  pgdata:

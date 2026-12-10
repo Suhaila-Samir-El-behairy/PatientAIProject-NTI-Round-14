@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     otp_max_tries: int = 3
     staff_api_key: str = ""                # break-glass admin X-Staff-Key; leave empty once staff users exist
     staff_users_path: str = "staff_users.json"   # per-user tokens (hashed) + roles; scripts/staff_users.py
+
+    # Persistent, encrypted storage (apps/storage). Empty DATABASE_URL = in memory (dev, tests, demo).
+    database_url: str = ""                 # postgresql+psycopg://user:pass@host:5432/patientai
+    data_encryption_key: str = ""          # "<id>:<base64 32 bytes>": python -m apps.storage.keys new
+    data_encryption_old_keys: str = ""     # comma separated, decrypt-only, during key rotation
+    seed_synthetic_patients: bool = True   # first start with an empty patients table: load data/synthetic
     rate_limit_per_minute: int = 30        # /chat requests per client IP; 0 = off
     session_idle_minutes: int = 30         # idle sessions are closed (end_reason=timeout), then purged
     log_format: str = "json"               # "json" | "text"
