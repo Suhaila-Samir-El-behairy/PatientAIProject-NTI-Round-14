@@ -36,7 +36,8 @@ on a CPU; no paid service is used. Recorded with Chromium playing a recording as
   - **Browser voice page** (`/voice-web`): hold to talk in Arabic or English; Whisper hears you and Piper answers,
     free and on a CPU.
   - **WhatsApp** (Meta WhatsApp Cloud API): text and voice notes, Yes/No and slot buttons; the patient's WhatsApp
-    number opens their file without an SMS code. Needs a WhatsApp Business app; Meta charges per message.
+    number opens their file without an SMS code. Opt-in appointment reminders with Confirm / Cancel buttons.
+    Needs a WhatsApp Business app; Meta charges per message.
   - **Telegram bot**: text and voice notes, one-tap phone sharing, buttons for consent and appointment slots. Free
     (needs a bot token).
   - **Phone calls and SMS** through Twilio (paid account), with a call simulator for trying it without a phone.
@@ -157,8 +158,20 @@ Meta's WhatsApp Cloud API, which calls a public webhook, so the server needs an 
 WhatsApp only delivers messages from the number that owns the account. So an Egyptian sender number opens the
 patient's file without an SMS code, as SMS does. A number from abroad is asked for an Egyptian number, and gets the
 SMS code. Consent and slot choices come as buttons. Voice notes are transcribed by Whisper and answered with a
-voice note (Piper). Send `/new` to start over. Every message is a reply within WhatsApp's 24-hour window, so no
-message templates are needed. Every webhook is checked against its `X-Hub-Signature-256` signature.
+voice note (Piper). Send `/new` to start over. Every webhook is checked against its `X-Hub-Signature-256` signature.
+
+**Appointment reminders.** After a booking made on WhatsApp, the patient is asked whether they want a reminder.
+Only those who tap **Remind me** get one, as WhatsApp's business policy requires. The reminder is sent
+`WHATSAPP_REMINDER_HOURS_BEFORE` hours (default 24) before the visit. It shows the day and time, the place and the
+booking number, but no doctor, clinic type or symptoms. It has two buttons: **I'll be there** and **Cancel
+appointment**, and cancelling frees the slot for someone else. A reminder is sent outside WhatsApp's 24-hour reply
+window, so it must use a message template that Meta has approved:
+
+1. Set `WHATSAPP_BUSINESS_ACCOUNT_ID` (WhatsApp Manager → Account tools), then submit the template in
+   [`data/whatsapp/appointment_reminder.json`](data/whatsapp/appointment_reminder.json):
+   `python scripts/whatsapp_templates.py create`. Use `show` first to see what is sent.
+2. Run `python scripts/whatsapp_templates.py status` until both languages say `APPROVED`.
+3. Set `WHATSAPP_REMINDERS=true` and restart.
 
 ### Real phone calls (Twilio)
 

@@ -827,7 +827,8 @@ The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_ba
 | Pager       | Mock (logs page to DB)              | Real pager / on-call system        |
 
 The calendar and the pager sit behind two interfaces in `apps/agents/shared/backends.py`:
-`CalendarBackend` (`find_slots`, `hold`, `release`, `book_slot`, `cancel_slot`, `active_appointment`)
+`CalendarBackend` (`find_slots`, `hold`, `release`, `book_slot`, `cancel_slot`, `active_appointment`, and for
+reminders `get_appointment`, `upcoming`, `set_reminder`)
 and `PagerBackend` (`create`, `send`, `acknowledge`, `wait_for_ack`, `get`, `list`). The agents and the
 staff routes use only these. `MockCalendar` and `MockPager` are the built-in implementations. A hospital
 system is plugged in by writing a class with the same methods and passing it to
@@ -1142,8 +1143,24 @@ lives in `apps/channels/chat_apps.py`.
 - **Voice notes.** Downloaded in two steps (the media's short-lived URL, then the file). The token goes only to an
   HTTPS URL. Silence or low confidence asks again unless a red flag was heard. The spoken reply is uploaded as
   OGG/Opus and sent as audio.
-- **24-hour window.** Every message is a reply to the patient within WhatsApp's customer-service window, so
-  no templates are needed. Reminders or other messages sent later would need Meta-approved templates; none are sent.
+- **24-hour window.** Every message is a reply to the patient within WhatsApp's customer-service window, except
+  appointment reminders, which use a template (below).
+- **Appointment reminders** (`apps/channels/reminders.py`, `WHATSAPP_REMINDERS=true`):
+  - *Opt-in.* Right after a booking in a WhatsApp chat, the patient gets two buttons (Remind me / No thanks), as
+    WhatsApp's policy requires. No offer is made if the reminder would already be due. The choice is stored in
+    `Appointment.reminder`, which is encrypted with the booking in Postgres and survives restarts.
+  - *Sending.* A loop in the API process (`WHATSAPP_REMINDER_CHECK_SECONDS`, default 5 minutes) sends the
+    Meta-approved template `data/whatsapp/appointment_reminder.json` once the appointment is within
+    `WHATSAPP_REMINDER_HOURS_BEFORE` hours. The template holds the hospital, the day and time, the place and the
+    booking number. It leaves out the doctor, specialty and symptoms, since a specialty can reveal a condition.
+    A failed send is retried up to 3 times, then marked failed. A reminder still waiting when the appointment
+    starts (the server was down) is marked missed.
+  - *Answers.* The quick-reply buttons carry `remind:confirm:<id>` and `remind:cancel:<id>`. They are checked
+    against the number the reminder went to. Cancel calls `cancel_slot`, so the slot returns to the pool, and it
+    is audited (`appointment_cancelled`).
+  - *Templates.* `scripts/whatsapp_templates.py` shows, submits and checks the template (Arabic and English).
+    Nothing is sent until Meta approves it and `WHATSAPP_REMINDERS` is on. The metric
+    `patientai_whatsapp_reminders_total{result}` counts sent, failed, missed, confirmed and cancelled.
 - **The token.** It is sent only in the Authorization header. Errors carry Meta's error code and message, never
   the token, and the log formatter masks anything shaped like a Meta access token.
 

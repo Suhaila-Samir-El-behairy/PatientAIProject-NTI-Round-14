@@ -50,16 +50,19 @@ class Appointment:
     patient_id: str
     slot: Slot
     status: str = "booked"     # booked | cancelled
+    # The patient's reminder choice and its progress (apps/channels/reminders.py), saved with the
+    # booking: {"channel", "to", "language", "status": scheduled|sent|failed|missed|off, ...}.
+    reminder: dict | None = None
 
     def as_dict(self) -> dict:
         return {"appointment_id": self.appointment_id, "patient_id": self.patient_id,
-                "status": self.status, "slot": self.slot.as_dict()}
+                "status": self.status, "slot": self.slot.as_dict(), "reminder": self.reminder}
 
     @classmethod
     def from_dict(cls, d: dict) -> Appointment:
         slot = {**d["slot"], "start": datetime.fromisoformat(d["slot"]["start"]),
                 "end": datetime.fromisoformat(d["slot"]["end"])}
-        return cls(d["appointment_id"], d["patient_id"], Slot(**slot), d["status"])
+        return cls(d["appointment_id"], d["patient_id"], Slot(**slot), d["status"], d.get("reminder"))
 
 
 def system_clock(tz: str | None = None) -> Clock:
@@ -194,6 +197,27 @@ class MockCalendar:
                 self._persist(appt)
             self._booked_slots.discard(appt.slot.slot_id)
             return True
+
+    def get_appointment(self, appointment_id: str) -> Appointment | None:
+        return self._appointments.get(appointment_id)
+
+    def upcoming(self, start: datetime, end: datetime) -> list[Appointment]:
+        """Booked appointments starting in [start, end), earliest first."""
+        return sorted((a for a in self._appointments.values()
+                       if a.status == "booked" and start <= a.slot.start < end), key=lambda a: a.slot.start)
+
+    def set_reminder(self, appointment_id: str, reminder: dict | None) -> Appointment:
+        """Save the reminder state of one appointment (written through, like a booking)."""
+        with self._lock:
+            appt = self._appointments[appointment_id]
+            previous, appt.reminder = appt.reminder, reminder
+            if self._persist:
+                try:
+                    self._persist(appt)
+                except Exception:
+                    appt.reminder = previous
+                    raise
+            return appt
 
     def active_appointment(self, patient_id: str, specialty: str) -> Appointment | None:
         now = self.clock()

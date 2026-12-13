@@ -15,8 +15,9 @@ Rules:
   file without an SMS code (as with SMS). A number from abroad is asked for, with the SMS code.
 - Buttons: Yes / No for consent and 1 / 2 / 3 for slots (WhatsApp allows at most 3 reply
   buttons). Typing always works too.
-- Every message is a reply inside WhatsApp's 24-hour customer-service window, so no message
-  templates are needed. Messages sent later (reminders) would need approved templates; none are sent.
+- Every message is a reply inside WhatsApp's 24-hour customer-service window, except appointment
+  reminders: those are sent later, so they use a Meta-approved template, and only to patients who
+  tapped "Remind me" after booking (apps/channels/reminders.py).
 - Messages from groups, and delivery statuses, are ignored.
 - The access token travels only in the Authorization header. It is never logged and never put in
   an error.
@@ -50,6 +51,7 @@ from apps.channels.chat_apps import (
 )
 from apps.channels.conversations import Conversations
 from apps.channels.messaging import OutboxSender
+from apps.channels.reminders import INACTIVE, OFFER_BUTTONS, ReminderService, parse_payload
 from apps.channels.speech import Synthesizer, Transcriber
 
 log = logging.getLogger(__name__)
@@ -89,6 +91,7 @@ class CloudApi(Protocol):
     async def send(self, payload: dict) -> Any: ...
     async def send_voice(self, to: str, ogg: bytes) -> Any: ...
     async def download(self, media_id: str, max_bytes: int) -> bytes: ...
+    async def send_template(self, to: str, name: str, language: str, components: list) -> Any: ...
     async def mark_read(self, message_id: str) -> Any: ...
 
 
@@ -157,6 +160,20 @@ class WhatsAppApi:
             raise WhatsAppError("download: too large")
         return resp.content
 
+    async def send_template(self, to: str, name: str, language: str, components: list) -> Any:
+        """A Meta-approved template: the only kind of message allowed outside the 24-hour window."""
+        return await self.send({"to": to, "type": "template", "template": {
+            "name": name, "language": {"code": language}, "components": components}})
+
+    async def create_template(self, business_account_id: str, definition: dict) -> Any:
+        return await self._json("create template", "POST", f"{self._root}/{business_account_id}/message_templates",
+                                json=definition)
+
+    async def templates(self, business_account_id: str, name: str) -> list[dict]:
+        body = await self._json("templates", "GET", f"{self._root}/{business_account_id}/message_templates",
+                                params={"name": name, "fields": "name,language,status,category,rejected_reason"})
+        return body.get("data", []) if isinstance(body, dict) else []
+
     async def mark_read(self, message_id: str) -> Any:
         """Blue ticks plus a typing indicator while the reply is prepared."""
         return await self.send({"status": "read", "message_id": message_id, "typing_indicator": {"type": "text"}})
@@ -170,10 +187,11 @@ class WhatsAppChannel:
                  detector: RedFlagDetector, transcriber: Transcriber | None = None,
                  synthesizer: Synthesizer | None = None, min_confidence: float = 0.4,
                  demo_outbox: OutboxSender | None = None, max_voice_bytes: int = 2_000_000,
-                 messages_per_minute: int = 20, limiter=None):
+                 messages_per_minute: int = 20, limiter=None, reminders: ReminderService | None = None):
         from apps.api.middleware.rate_limit import RateLimiter
 
         self.conversations = conversations
+        self.reminders = reminders
         self.api = api
         self.phone_number_id = phone_number_id
         self.detector = detector
@@ -231,6 +249,17 @@ class WhatsAppChannel:
             return
 
         kind = msg.get("type")
+        if kind == "interactive":
+            tapped = parse_payload(str(((msg.get("interactive") or {}).get("button_reply") or {}).get("id") or ""))
+        elif kind == "button":                        # a quick-reply button of a template (the reminder)
+            tapped = parse_payload(str((msg.get("button") or {}).get("payload") or ""))
+        else:
+            tapped = None
+        if tapped:
+            await self._mark_read(msg)
+            await self._reminder_action(wa_id, *tapped)
+            return
+
         state = self._state(wa_id)
         open_session = state is not None and not state.end_session
         lang = state.patient.language if open_session else None
@@ -263,6 +292,8 @@ class WhatsAppChannel:
             await self._mark_read(msg)
         # The sender's number is the WhatsApp account's own: vouched for, at the start of a session.
         phone = None if open_session else parse_phone(wa_id)
+        booked_before = (state.scheduling.appointment_id
+                         if open_session and state.scheduling and state.scheduling.status == "booked" else None)
         sent_before = len(self.demo_outbox.messages) if self.demo_outbox else 0
         turn = await self.conversations.by_address("whatsapp", wa_id, text[:2000], phone=phone,
                                                    phone_verified=phone is not None, language=lang)
@@ -278,8 +309,35 @@ class WhatsAppChannel:
                 await self._send_text(wa_id, t)
         if heard is not None and texts:
             await self._speak(wa_id, " ".join(texts), st.patient.language)
+        if st.scheduling and st.scheduling.status == "booked" and st.scheduling.appointment_id != booked_before:
+            await self._offer_reminder(wa_id, st.scheduling.appointment_id, st.patient.language)
 
     # ------------------------------------------------------------------ #
+    async def _offer_reminder(self, wa_id: str, appointment_id: str | None, language: str) -> None:
+        """Ask once, right after a booking made in this chat (WhatsApp needs the patient's opt-in)."""
+        if self.reminders is None or not appointment_id:
+            return
+        appt = self.reminders.calendar.get_appointment(appointment_id)
+        if appt is None or appt.reminder is not None or not self.reminders.can_offer(appt):
+            return
+        lang = lang_key(language)
+        await self._send_buttons(wa_id, self.reminders.offer_text(lang), OFFER_BUTTONS[lang], lang,
+                                 ids=[f"remind:yes:{appointment_id}", f"remind:no:{appointment_id}"])
+
+    async def _reminder_action(self, wa_id: str, action: str, appointment_id: str) -> None:
+        state = self._state(wa_id)
+        lang = state.patient.language if state else None
+        if self.reminders is None:
+            reply = INACTIVE[lang_key(lang)]
+        elif action in ("yes", "no"):
+            # The offer was made in this chat's conversation, for the appointment it booked.
+            booked_here = bool(state and state.scheduling and state.scheduling.appointment_id == appointment_id)
+            reply = (self.reminders.choose(appointment_id, wa_id, lang or "ar-EG", want=action == "yes")
+                     if booked_here else INACTIVE[lang_key(lang)])
+        else:
+            reply = self.reminders.answer(appointment_id, wa_id, action, fallback_language=lang)
+        await self._send_text(wa_id, reply)
+
     async def _command(self, wa_id: str, cmd: str) -> None:
         if cmd == "/new":
             await self._end_session(wa_id)
@@ -342,13 +400,14 @@ class WhatsAppChannel:
         for part in split_text(text, MAX_TEXT):
             await self.api.send({"to": wa_id, "type": "text", "text": {"body": part, "preview_url": False}})
 
-    async def _send_buttons(self, wa_id: str, text: str, titles: list[str], lang: str) -> None:
+    async def _send_buttons(self, wa_id: str, text: str, titles: list[str], lang: str,
+                            ids: list[str] | None = None) -> None:
         if len(text) > MAX_BUTTON_BODY:               # the question is too long to sit above the buttons
             await self._send_text(wa_id, text)
             text = CHOOSE[lang]
         await self.api.send({"to": wa_id, "type": "interactive", "interactive": {
             "type": "button", "body": {"text": text},
-            "action": {"buttons": [{"type": "reply", "reply": {"id": f"b{i}", "title": t[:20]}}
+            "action": {"buttons": [{"type": "reply", "reply": {"id": ids[i] if ids else f"b{i}", "title": t[:20]}}
                                    for i, t in enumerate(titles)]}}})
 
     async def _mark_read(self, msg: dict) -> None:

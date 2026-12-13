@@ -192,7 +192,16 @@ def get_whatsapp_channel() -> WhatsAppChannel | None:
     outbox = s.message_sender if settings.demo_show_sms and isinstance(s.message_sender, OutboxSender) else None
     api = WhatsAppApi(settings.whatsapp_access_token, settings.whatsapp_phone_number_id,
                       base_url=settings.whatsapp_api_base, version=settings.whatsapp_api_version)
+    reminders = None
+    if settings.whatsapp_reminders:
+        from apps.channels.reminders import ReminderService
+        reminders = ReminderService(
+            s.calendar, api.send_template, template=settings.whatsapp_reminder_template,
+            languages={"ar": settings.whatsapp_template_language_ar, "en": settings.whatsapp_template_language_en},
+            hours_before=settings.whatsapp_reminder_hours_before, hospital_name=settings.pilot_hospital_name,
+            audit=s.orchestrator.repo.audit)
     return WhatsAppChannel(s.conversations, api, phone_number_id=settings.whatsapp_phone_number_id,
+                           reminders=reminders,
                            detector=s.orchestrator.detector, transcriber=transcriber, synthesizer=synthesizer,
                            min_confidence=settings.voice_min_confidence, demo_outbox=outbox,
                            max_voice_bytes=settings.web_voice_max_bytes,

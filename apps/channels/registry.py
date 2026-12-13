@@ -65,7 +65,9 @@ def describe(s: Settings | None = None) -> dict[str, Any]:
              "speech_to_text": s.telegram_asr, "text_to_speech": s.telegram_tts},
             {"name": "whatsapp", "enabled": whatsapp_configured(s), "provider": "meta-cloud-api",
              "endpoint": "POST /whatsapp/webhook" if whatsapp_configured(s) else None,
-             "speech_to_text": s.whatsapp_asr, "text_to_speech": s.whatsapp_tts},
+             "speech_to_text": s.whatsapp_asr, "text_to_speech": s.whatsapp_tts,
+             "reminders": ({"template": s.whatsapp_reminder_template, "hours_before": s.whatsapp_reminder_hours_before}
+                           if whatsapp_configured(s) and s.whatsapp_reminders else None)},
         ],
         "outbound_messages": {"provider": sms_provider,
                               "note": None if twilio else "messages are kept in memory (GET /admin/sms/outbox)"},

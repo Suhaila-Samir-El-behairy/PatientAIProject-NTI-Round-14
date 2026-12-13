@@ -69,6 +69,16 @@ class ListCalendar:
     def active_appointment(self, patient_id, specialty):
         return None
 
+    def get_appointment(self, appointment_id):
+        return self.booked.get(appointment_id)
+
+    def upcoming(self, start, end):
+        return sorted((a for a in self.booked.values() if start <= a.slot.start < end), key=lambda a: a.slot.start)
+
+    def set_reminder(self, appointment_id, reminder):
+        self.booked[appointment_id].reminder = reminder
+        return self.booked[appointment_id]
+
 
 def test_scheduling_agent_works_with_another_calendar():
     now = datetime(2026, 6, 14, 10, 0, tzinfo=CAIRO)

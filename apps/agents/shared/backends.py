@@ -47,6 +47,17 @@ class CalendarBackend(Protocol):
         """The patient's upcoming booking in this specialty, so it is not booked twice."""
         ...
 
+    def get_appointment(self, appointment_id: str) -> Appointment | None:
+        ...
+
+    def upcoming(self, start: datetime, end: datetime) -> list[Appointment]:
+        """Booked appointments starting in [start, end), earliest first (for reminders)."""
+        ...
+
+    def set_reminder(self, appointment_id: str, reminder: dict | None) -> Appointment:
+        """Save an appointment's reminder state with the booking. Raise KeyError for an unknown id."""
+        ...
+
 
 @runtime_checkable
 class PagerBackend(Protocol):

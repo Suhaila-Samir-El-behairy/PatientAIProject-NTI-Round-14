@@ -42,11 +42,21 @@ async def lifespan(_: FastAPI):
         log.warning("STAFF_API_KEY is not set: staff endpoints (/pages, /admin) are disabled")
     log.info("storage: %s", "encrypted database" if s.database_url else
              "in memory (set DATABASE_URL to keep data across restarts)")
-    sweeper = asyncio.create_task(_session_sweeper())
+    tasks = [asyncio.create_task(_session_sweeper())]
+    if s.whatsapp_reminders:
+        from apps.api.deps import get_whatsapp_channel
+        channel = get_whatsapp_channel()
+        if channel is not None and channel.reminders is not None:
+            tasks.append(asyncio.create_task(channel.reminders.run(s.whatsapp_reminder_check_seconds)))
+            log.info("whatsapp reminders: on, %g h before, template %s",
+                     s.whatsapp_reminder_hours_before, s.whatsapp_reminder_template)
+        else:
+            log.warning("WHATSAPP_REMINDERS is on but WhatsApp is not configured: no reminders")
     yield
-    sweeper.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await sweeper
+    for task in tasks:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(

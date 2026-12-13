@@ -55,13 +55,18 @@ class FakeCloudApi:
     async def mark_read(self, message_id):
         self.reads.append(message_id)
 
+    async def send_template(self, to, name, language, components):
+        self.sent.append({"to": to, "type": "template", "template": {
+            "name": name, "language": {"code": language}, "components": components}})
+
     def to(self, who=AHMED):
         return [p for p in self.sent if p["to"] == who]
 
     def texts(self, who=AHMED):
         out = []
         for p in self.to(who):
-            out.append(p["text"]["body"] if p["type"] == "text" else p["interactive"]["body"]["text"])
+            if p["type"] in ("text", "interactive"):
+                out.append(p["text"]["body"] if p["type"] == "text" else p["interactive"]["body"]["text"])
         return out
 
     def last_buttons(self, who=AHMED):

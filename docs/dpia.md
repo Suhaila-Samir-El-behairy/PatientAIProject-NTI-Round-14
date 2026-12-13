@@ -59,7 +59,7 @@ Patients and their companions who contact the hospital by web chat, phone or SMS
 | Hospital clinicians, reception | SBAR summary, appointment | Hospital | Controller's staff |
 | Google (Gemini API) | Conversation text for symptom extraction | Outside Egypt | Processor, **cross-border transfer** |
 | Twilio | Phone number, call audio and speech text, SMS content | Outside Egypt | Processor, **cross-border transfer** |
-| Meta (WhatsApp, optional channel) | WhatsApp number, messages, voice notes and replies | Outside Egypt | Processor for the Cloud API, **cross-border transfer** |
+| Meta (WhatsApp, optional channel) | WhatsApp number, messages, voice notes and replies; for patients who opt in, an appointment reminder (hospital, day and time, place, booking number; no doctor, specialty or symptoms) | Outside Egypt | Processor for the Cloud API, **cross-border transfer** |
 | Telegram (optional channel) | Chat id, messages and voice notes, phone number if shared | Outside Egypt | Independent controller of its own platform data; cross-border transfer |
 | ElevenLabs (optional) | Text of replies to be spoken | Outside Egypt | Processor, cross-border transfer |
 | Hosting provider | All of the above at rest: encrypted rows in Postgres; the key is held separately | Should be in Egypt | Processor |

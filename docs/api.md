@@ -202,6 +202,13 @@ wrong signature returns **403**. **404** when WhatsApp is not configured, **400*
 **413** above 1 MB. An accepted payload is answered at once and handled just after, so a voice note's
 speech-to-text does not make Meta resend it. A message id that does arrive twice is handled once.
 
+Appointment reminders (`WHATSAPP_REMINDERS=true`) need no route of their own. The opt-in after a booking is a
+reply-button message with ids `remind:yes:<appointment_id>` / `remind:no:<appointment_id>`. The reminder is the
+template `appointment_reminder`, whose quick-reply buttons send back `remind:confirm:<id>` / `remind:cancel:<id>`.
+Both arrive at this webhook and are handled without going through the conversation. Only the chat that booked the
+appointment can opt in, and only the number the reminder went to can confirm or cancel. `GET /channels` shows
+`reminders: {template, hours_before}` when they are on.
+
 Messages understood: text, reply-button taps, voice notes and audio (Whisper), and `/new` (start over),
 `/start` and `/help` (welcome and safety note). Images, stickers and other types get a short explanation.
 Delivery statuses are not acted on, except that a failed delivery is logged with its error code. Messages to

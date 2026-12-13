@@ -33,6 +33,10 @@ pip install -e ".[dev,postgres]" && uvicorn apps.api.main:app --host 0.0.0.0 --p
 
 ### Before a demo or a go-live
 
+If WhatsApp reminders are on, first check that `python scripts/whatsapp_templates.py status` shows `APPROVED` for
+both languages. A rejected or paused template makes every reminder fail, which shows in
+`patientai_whatsapp_reminders_total{result="failed"}`.
+
 1. `pytest` is green.
 2. `python -m apps.eval.report` shows no FAIL.
 3. Every staff member has their own user (`python scripts/staff_users.py list`). Leavers are disabled. `STAFF_API_KEY` (break-glass admin) is empty, or long, random and kept sealed.
