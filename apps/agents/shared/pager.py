@@ -2,7 +2,9 @@
 
 Records every page and attempt in memory and lets staff acknowledge through
 the API (POST /pages/{id}/ack). For demos, ``auto_ack_seconds`` makes the
-first contact "acknowledge" automatically after N seconds.
+first contact "acknowledge" automatically after N seconds. It is one implementation of
+``PagerBackend`` (apps/agents/shared/backends.py); a real paging service implements the same
+interface and is passed to ``build_services``.
 """
 from __future__ import annotations
 

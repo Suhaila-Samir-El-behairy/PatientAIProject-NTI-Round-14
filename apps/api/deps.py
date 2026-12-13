@@ -12,6 +12,7 @@ from apps.agents.history import HistoryAgent
 from apps.agents.orchestrator import Orchestrator
 from apps.agents.scheduling import SchedulingAgent
 from apps.agents.session_store import InMemorySessionStore
+from apps.agents.shared.backends import CalendarBackend, PagerBackend
 from apps.agents.shared.calendar import MockCalendar
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.pager import MockPager
@@ -44,8 +45,8 @@ from apps.rag.retriever import ProtocolRetriever
 class Services:
     orchestrator: Orchestrator
     store: InMemorySessionStore
-    pager: MockPager
-    calendar: MockCalendar
+    pager: PagerBackend
+    calendar: CalendarBackend
     message_sender: MessageSender
     conversations: Conversations
     voice: VoiceChannel
@@ -55,9 +56,12 @@ class Services:
     web_synthesizer: Synthesizer | None = None
 
 
-def build_services(calendar: MockCalendar | None = None, store: InMemorySessionStore | None = None,
+def build_services(calendar: CalendarBackend | None = None, store: InMemorySessionStore | None = None,
                    sla_seconds: float | None = None, triage: TriageAgent | None = None,
-                   auto_ack_seconds: float | None = None, message_sender: MessageSender | None = None) -> Services:
+                   auto_ack_seconds: float | None = None, message_sender: MessageSender | None = None,
+                   pager: PagerBackend | None = None) -> Services:
+    """Wire the agents to the hospital systems. ``calendar`` and ``pager`` default to the built-in
+    mocks; pass any ``CalendarBackend`` / ``PagerBackend`` (apps/agents/shared/backends.py) instead."""
     import json
     from pathlib import Path
 
@@ -84,9 +88,9 @@ def build_services(calendar: MockCalendar | None = None, store: InMemorySessionS
     episodes.add(repo.all_episodes())
     calendar = calendar or MockCalendar.from_file()
     roster = json.loads(Path(settings.doctors_path).read_text(encoding="utf-8"))
-    pager = MockPager(roster["contacts"], roster["escalation_chains"], repo.audit, calendar.clock,
-                      auto_ack_seconds=auto_ack_seconds if auto_ack_seconds is not None
-                      else settings.mock_pager_auto_ack_seconds)
+    pager = pager or MockPager(roster["contacts"], roster["escalation_chains"], repo.audit, calendar.clock,
+                               auto_ack_seconds=auto_ack_seconds if auto_ack_seconds is not None
+                               else settings.mock_pager_auto_ack_seconds)
     triage = triage or TriageAgent(ProtocolRetriever(build_index(client, embedder), embedder))
     message_sender = message_sender or get_message_sender()
     orchestrator = Orchestrator(
@@ -117,7 +121,7 @@ def get_session_store() -> InMemorySessionStore:
     return get_services().store
 
 
-def get_pager() -> MockPager:
+def get_pager() -> PagerBackend:
     return get_services().pager
 
 

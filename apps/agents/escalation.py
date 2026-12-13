@@ -16,8 +16,9 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from apps.agents.base import Agent
+from apps.agents.shared.backends import PagerBackend
 from apps.agents.shared.config import get_settings
-from apps.agents.shared.pager import MockPager, Page
+from apps.agents.shared.pager import Page
 from apps.agents.shared.schemas import EscalationOutput, SessionState
 
 log = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ class EscalationAgent(Agent):
     tools = ["page_clinician", "send_summary", "open_voice_bridge"]
     memory_scopes = ["session:read", "audit:write"]
 
-    def __init__(self, pager: MockPager, sla_seconds: float | None = None,
+    def __init__(self, pager: PagerBackend, sla_seconds: float | None = None,
                  on_update: UpdateCallback | None = None):
         self.pager = pager
         self.sla_seconds = sla_seconds if sla_seconds is not None else get_settings().emergency_sla_seconds

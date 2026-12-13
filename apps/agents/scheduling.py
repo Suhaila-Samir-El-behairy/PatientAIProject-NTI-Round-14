@@ -11,7 +11,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from apps.agents.base import Agent
-from apps.agents.shared.calendar import MockCalendar, SlotUnavailableError
+from apps.agents.shared.backends import CalendarBackend
+from apps.agents.shared.calendar import SlotUnavailableError
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.schemas import SchedulingOutput, SessionState
 
@@ -27,7 +28,7 @@ class SchedulingAgent(Agent):
     tools = ["find_slots", "book_slot", "cancel_slot"]
     memory_scopes = ["calendar:rw"]
 
-    def __init__(self, calendar: MockCalendar, lead_minutes: int | None = None):
+    def __init__(self, calendar: CalendarBackend, lead_minutes: int | None = None):
         self.calendar = calendar
         self.lead = timedelta(minutes=lead_minutes if lead_minutes is not None
                               else get_settings().slot_lead_minutes)

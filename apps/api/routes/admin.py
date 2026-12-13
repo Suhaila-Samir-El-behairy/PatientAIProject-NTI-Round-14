@@ -17,8 +17,9 @@ from pydantic import BaseModel, Field
 
 from apps.agents.orchestrator import Orchestrator
 from apps.agents.session_store import InMemorySessionStore
+from apps.agents.shared.backends import PagerBackend
 from apps.agents.shared.config import get_settings
-from apps.agents.shared.pager import MockPager, UnknownPageError
+from apps.agents.shared.pager import UnknownPageError
 from apps.agents.shared.schemas import SessionState
 from apps.api.deps import get_orchestrator, get_pager, get_services, get_session_store
 from apps.api.middleware.auth import StaffUser, get_directory, require, require_staff
@@ -33,13 +34,13 @@ class AckRequest(BaseModel):
 
 
 @router.get("")
-async def list_pages(status: str | None = None, pager: MockPager = Depends(get_pager),
+async def list_pages(status: str | None = None, pager: PagerBackend = Depends(get_pager),
                      _: StaffUser = Depends(require("pages:read"))) -> list[dict]:
     return [p.public() for p in pager.list(status)]
 
 
 @router.get("/{page_id}")
-async def get_page(page_id: str, pager: MockPager = Depends(get_pager),
+async def get_page(page_id: str, pager: PagerBackend = Depends(get_pager),
                    _: StaffUser = Depends(require("pages:read"))) -> dict:
     try:
         return pager.get(page_id).public()
@@ -48,7 +49,7 @@ async def get_page(page_id: str, pager: MockPager = Depends(get_pager),
 
 
 @router.post("/{page_id}/ack")
-async def acknowledge(page_id: str, req: AckRequest | None = None, pager: MockPager = Depends(get_pager),
+async def acknowledge(page_id: str, req: AckRequest | None = None, pager: PagerBackend = Depends(get_pager),
                       user: StaffUser = Depends(require("pages:ack"))) -> dict:
     """A clinician acknowledges as themselves; only an admin may acknowledge for another contact."""
     try:

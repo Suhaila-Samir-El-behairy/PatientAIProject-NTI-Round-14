@@ -1,5 +1,6 @@
 """Browser voice page: POST /voice-web/turn with fake speech engines (no models needed)."""
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -68,9 +69,35 @@ def turn(client, audio=b"webm-bytes", **form):
 
 
 def test_page_is_served():
-    r = TestClient(app).get("/voice-web")
+    client = TestClient(app)
+    r = client.get("/voice-web")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-    assert 'id="mic"' in r.text and "123" in r.text
+    assert 'id="mic"' in r.text
+    js = client.get("/voice-web/voice.js")
+    assert js.headers["content-type"].startswith("text/javascript") and "123" in js.text
+    assert client.get("/voice-web/voice.css").headers["content-type"].startswith("text/css")
+
+
+def test_page_security_headers():
+    client = TestClient(app)
+    for path in ("/voice-web", "/voice-web/voice.js", "/voice-web/voice.css"):
+        h = client.get(path).headers
+        csp = h["content-security-policy"]
+        assert "script-src 'self'" in csp and "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp
+        assert "media-src 'self'" in csp
+        assert "microphone=(self)" in h["permissions-policy"]
+        assert h["x-content-type-options"] == "nosniff"
+    for bad in ("voice.html", "staff.js", "..%2Fapi%2Fmain.py"):
+        assert client.get(f"/voice-web/{bad}").status_code == 404
+
+
+def test_page_has_no_inline_code():
+    web = Path(__file__).resolve().parents[2] / "apps" / "web"
+    html = (web / "voice.html").read_text(encoding="utf-8")
+    js = (web / "voice.js").read_text(encoding="utf-8")
+    assert not re.search(r"<script(?![^>]*\bsrc=)", html)
+    assert not re.search(r"\son\w+=", html) and "<style" not in html and " style=" not in html
+    assert "innerHTML" not in js and "insertAdjacentHTML" not in js and "eval(" not in js
 
 
 def test_spoken_turn_runs_the_agents_and_returns_audio(web):

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hmac
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 
 from apps.agents.shared.config import get_settings
 from apps.api.deps import get_telegram_channel
@@ -14,11 +14,15 @@ MAX_UPDATE_BYTES = 1_000_000
 
 
 @router.post("/telegram/webhook")
-async def telegram_webhook(request: Request,
+async def telegram_webhook(request: Request, background: BackgroundTasks,
                            x_telegram_bot_api_secret_token: str | None = Header(default=None),
                            channel: TelegramChannel | None = Depends(get_telegram_channel)) -> dict:
     """One Bot API update. Telegram sends back the secret given to setWebhook in a header;
-    anything without it is refused. Always 200 once accepted, so Telegram does not resend."""
+    anything without it is refused. Always 200 once accepted, so Telegram does not resend.
+
+    The update is handled after the reply is sent: a voice note runs speech-to-text, which can
+    take seconds, and Telegram resends an update whose webhook answers slowly.
+    ``handle_update`` never raises, and repeated update ids are ignored anyway."""
     secret = get_settings().telegram_webhook_secret
     if channel is None or not secret:
         raise HTTPException(404, "Telegram webhook is not configured")
@@ -31,5 +35,5 @@ async def telegram_webhook(request: Request,
         update = await request.json()
     except ValueError:
         raise HTTPException(400, "Not JSON") from None
-    await channel.handle_update(update)
+    background.add_task(channel.handle_update, update)
     return {"ok": True}

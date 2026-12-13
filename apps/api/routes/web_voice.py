@@ -15,12 +15,33 @@ from apps.channels.speech import AudioCache
 from apps.channels.web_voice import SpeechUnavailable, WebVoiceChannel
 
 router = APIRouter(tags=["browser voice"])
-PAGE = Path(__file__).resolve().parents[2] / "web" / "voice.html"
+WEB = Path(__file__).resolve().parents[2] / "web"
+ASSETS = {"voice.js": "text/javascript", "voice.css": "text/css"}
+
+# Same rules as the staff page: script and styles only from this server, no inline code, no
+# framing. media-src covers the spoken replies (/voice-web/audio/...). The microphone is
+# allowed for this origin only.
+HEADERS = {
+    "Content-Security-Policy": ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                                "media-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
+                                "frame-ancestors 'none'"),
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+}
 
 
 @router.get("/voice-web", include_in_schema=False)
 def voice_page() -> FileResponse:
-    return FileResponse(PAGE, media_type="text/html")
+    return FileResponse(WEB / "voice.html", media_type="text/html", headers=HEADERS)
+
+
+@router.get("/voice-web/{name}", include_in_schema=False)
+def voice_asset(name: str) -> FileResponse:
+    if name not in ASSETS:
+        raise HTTPException(404)
+    return FileResponse(WEB / name, media_type=ASSETS[name], headers=HEADERS)
 
 
 @router.post("/voice-web/turn", dependencies=[Depends(limit_chat)])

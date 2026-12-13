@@ -3,8 +3,9 @@
 Slots are generated on the fly from each doctor's weekly clinic hours, in the
 hospital's local time zone. Bookings live in memory, written through to the
 encrypted ``appointments`` table when a ``persist`` hook is given (apps/storage). The method names match
-the Scheduling Agent tools (find_slots / book_slot / cancel_slot), so a real
-HIS / Google Calendar adapter can replace this later.
+the Scheduling Agent tools (find_slots / book_slot / cancel_slot). It is one implementation of
+``CalendarBackend`` (apps/agents/shared/backends.py); a real HIS / Google Calendar adapter
+implements the same interface and is passed to ``build_services``.
 """
 from __future__ import annotations
 
