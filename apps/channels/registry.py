@@ -16,6 +16,12 @@ def twilio_configured(s: Settings) -> bool:
     return bool(s.twilio_account_sid and s.twilio_auth_token and s.twilio_phone_number)
 
 
+def whatsapp_configured(s: Settings) -> bool:
+    """All four are needed: without the app secret, webhooks could not be checked."""
+    return bool(s.whatsapp_access_token and s.whatsapp_phone_number_id and s.whatsapp_app_secret
+                and s.whatsapp_verify_token)
+
+
 def get_message_sender(s: Settings | None = None) -> MessageSender:
     """Real SMS through Twilio when it is configured; otherwise the in-memory outbox."""
     s = s or get_settings()
@@ -57,6 +63,9 @@ def describe(s: Settings | None = None) -> dict[str, Any]:
              "mode": "webhook" if s.telegram_webhook_secret else "polling (scripts/telegram_bot.py)",
              "endpoint": "POST /telegram/webhook" if s.telegram_webhook_secret else None,
              "speech_to_text": s.telegram_asr, "text_to_speech": s.telegram_tts},
+            {"name": "whatsapp", "enabled": whatsapp_configured(s), "provider": "meta-cloud-api",
+             "endpoint": "POST /whatsapp/webhook" if whatsapp_configured(s) else None,
+             "speech_to_text": s.whatsapp_asr, "text_to_speech": s.whatsapp_tts},
         ],
         "outbound_messages": {"provider": sms_provider,
                               "note": None if twilio else "messages are kept in memory (GET /admin/sms/outbox)"},

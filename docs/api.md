@@ -186,6 +186,27 @@ The turn response has the same fields as `POST /chat` plus:
 Errors: 404 unknown `session_id`; 413 recording too large; 503 speech recognition off or not installed
 (the page asks the patient to type), or the assistant is unavailable. Rate-limited like `/chat`.
 
+## WhatsApp
+
+Off unless `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN`
+are all set (Meta WhatsApp Cloud API).
+
+| Method | Path | Body | Returns |
+| ------ | ---- | ---- | ------- |
+| GET | `/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…` | | the challenge, as plain text |
+| POST | `/whatsapp/webhook` | A Cloud API [webhook payload](https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks/payload-examples) (JSON) | `{"ok": true}` |
+
+The GET is Meta's one-time check when the callback URL is saved. A wrong verify token returns **403**.
+Every POST must carry `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the raw body with the app secret>`. A missing or
+wrong signature returns **403**. **404** when WhatsApp is not configured, **400** for a body that is not JSON,
+**413** above 1 MB. An accepted payload is answered at once and handled just after, so a voice note's
+speech-to-text does not make Meta resend it. A message id that does arrive twice is handled once.
+
+Messages understood: text, reply-button taps, voice notes and audio (Whisper), and `/new` (start over),
+`/start` and `/help` (welcome and safety note). Images, stickers and other types get a short explanation.
+Delivery statuses are not acted on, except that a failed delivery is logged with its error code. Messages to
+another phone number id, and group messages, are ignored.
+
 ## Telegram bot
 
 Off unless `TELEGRAM_BOT_TOKEN` is set. Two ways to receive messages:

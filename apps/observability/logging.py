@@ -1,6 +1,6 @@
 """Structured logging with PII redaction (docs section 9: "PII in logs: redacted").
 
-Phone numbers, e-mail addresses and Telegram bot tokens are masked in every log line, whatever the
+Phone numbers, e-mail addresses, Telegram bot tokens and WhatsApp access tokens are masked in every log line, whatever the
 logger. Message bodies are never logged by the app; this is the safety net.
 """
 from __future__ import annotations
@@ -16,10 +16,12 @@ request_id: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", d
 _PHONE = re.compile(r"(?<!\d)(?:\+?20|0020)?0?1[0125]\d{8}(?!\d)")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 _BOT_TOKEN = re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}")   # Telegram puts it in every Bot API URL
+_META_TOKEN = re.compile(r"EAA[A-Za-z0-9]{20,}")         # WhatsApp Cloud API access token
 
 
 def redact(text: str) -> str:
     text = _BOT_TOKEN.sub("<telegram-token>", text)
+    text = _META_TOKEN.sub("<whatsapp-token>", text)
     text = _PHONE.sub(lambda m: m.group(0)[:-8] + "*****" + m.group(0)[-3:], text)
     return _EMAIL.sub("<email>", text)
 

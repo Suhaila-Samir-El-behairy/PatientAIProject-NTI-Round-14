@@ -35,6 +35,7 @@ from apps.channels.telegram import TelegramApi, TelegramChannel
 from apps.channels.twilio_sms import SmsChannel
 from apps.channels.twilio_voice import VoiceChannel
 from apps.channels.web_voice import WebVoiceChannel
+from apps.channels.whatsapp import WhatsAppApi, WhatsAppChannel
 from apps.rag.embedder import get_embedder
 from apps.rag.episodes import EpisodeIndex
 from apps.rag.indexer import build_index, get_client
@@ -172,3 +173,27 @@ def get_telegram_channel() -> TelegramChannel | None:
                            min_confidence=settings.voice_min_confidence, demo_outbox=outbox,
                            max_voice_bytes=settings.web_voice_max_bytes,
                            messages_per_minute=settings.telegram_messages_per_minute)
+
+
+@lru_cache(maxsize=1)
+def get_whatsapp_channel() -> WhatsAppChannel | None:
+    """The WhatsApp channel, or None unless token, phone number id, app secret and verify token are
+    all set. One instance: it remembers which messages it has handled and how fast each sender writes."""
+    from apps.channels.registry import whatsapp_configured
+
+    settings = get_settings()
+    if not whatsapp_configured(settings):
+        return None
+    s = get_services()
+    transcriber = (s.web_transcriber if settings.whatsapp_asr == settings.web_voice_asr
+                   else make_transcriber(settings.whatsapp_asr))     # share one Whisper model
+    synthesizer = (s.web_synthesizer if settings.whatsapp_tts == settings.web_voice_tts
+                   else make_synthesizer(settings.whatsapp_tts))
+    outbox = s.message_sender if settings.demo_show_sms and isinstance(s.message_sender, OutboxSender) else None
+    api = WhatsAppApi(settings.whatsapp_access_token, settings.whatsapp_phone_number_id,
+                      base_url=settings.whatsapp_api_base, version=settings.whatsapp_api_version)
+    return WhatsAppChannel(s.conversations, api, phone_number_id=settings.whatsapp_phone_number_id,
+                           detector=s.orchestrator.detector, transcriber=transcriber, synthesizer=synthesizer,
+                           min_confidence=settings.voice_min_confidence, demo_outbox=outbox,
+                           max_voice_bytes=settings.web_voice_max_bytes,
+                           messages_per_minute=settings.whatsapp_messages_per_minute)

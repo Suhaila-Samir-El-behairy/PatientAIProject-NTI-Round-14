@@ -26,7 +26,7 @@ pip install -e ".[dev,postgres]" && uvicorn apps.api.main:app --host 0.0.0.0 --p
 
 > **One process only.** Never add `--workers N`, and never run two API containers behind a load balancer.
 > Several things live in the process's memory: open pages and their 30-second watchdog, rate limits,
-> slot holds, per-session locks and Telegram duplicate tracking. A second worker would not see the first
+> slot holds, per-session locks and Telegram and WhatsApp duplicate tracking. A second worker would not see the first
 > worker's pages, and a patient could be booked into a slot another worker is holding. A restart drops
 > open pages, even with Postgres (conversations and bookings survive). After a restart during the pilot,
 > check the on-call phone. Scaling out needs a shared store (Redis or Postgres) for these first.

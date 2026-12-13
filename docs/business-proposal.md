@@ -81,7 +81,7 @@ This is what the prototype does now, and every item is covered by automated test
 
 ```mermaid
 flowchart LR
-    A["Patient: phone, chat, SMS, Telegram, browser voice"] --> RF{"Emergency warning signs?<br/>(checked on every message)"}
+    A["Patient: WhatsApp, phone, chat, SMS, Telegram, browser voice"] --> RF{"Emergency warning signs?<br/>(checked on every message)"}
     RF -->|Yes| E["Call 123 advice + page on-call doctor<br/>(SBAR summary, 30 s to acknowledge, then backup)"]
     RF -->|No| ID["Find file by phone number<br/>(SMS code to confirm)"]
     ID --> CO["Consent to use the file"]
@@ -97,9 +97,10 @@ flowchart LR
     A -.->|"'I want a person' at any time"| H["Reception call-back queue"]
 ```
 
-- **Channels.** Web chat, SMS, phone calls (Twilio), a browser voice page and a Telegram bot share one
-  conversation core, so a new channel is an adapter, not a new product. WhatsApp is the next channel to
-  add (section 7).
+- **Channels.** WhatsApp (Meta's Cloud API), web chat, SMS, phone calls (Twilio), a browser voice page and a
+  Telegram bot share one conversation core, so a new channel is an adapter, not a new product. On WhatsApp the
+  patient's own number opens their file, and consent and slots are buttons. WhatsApp is built and tested against
+  a stand-in for Meta's API, but not yet with a real business account.
 - **Language.** Egyptian Arabic, English and Franco-Arabic. Speech-to-text and text-to-speech can run on
   the hospital's own server (Whisper, Piper), or through paid services.
 - **Urgency, explained.** The band comes from a fixed scoring formula over the symptoms, their severity
@@ -156,7 +157,7 @@ for English-speaking markets.
 | Server | 1 VM (CPU is enough for chat; local speech-to-text is faster with a GPU) | One process for now (see [status](status.md#known-design-limits)) |
 | Language model | Tokens per conversation × conversations | Gemini Flash in the prototype. A keyword fallback keeps the service running without it |
 | SMS | Messages sent (booking confirmations, login codes) | Egyptian sender-ID rules apply |
-| WhatsApp (when added) | Messages sent, priced per message by Meta, by country and category (since July 2025) [13] | Replies inside the 24-hour customer-service window cost less. Check the current Egypt rates on Meta's rate card |
+| WhatsApp | Template messages sent (reminders), priced per message by Meta, by country and category (since July 2025) [13] | Replies inside the 24-hour customer-service window, which is all PatientAI sends today, are not charged as templates. Check the current Egypt rates on Meta's rate card |
 | Phone | Minutes on the telephony provider | Only if the phone line is used |
 | Speech | Free if run locally (Whisper, Piper); per character or minute if a paid voice is used | |
 
@@ -207,8 +208,9 @@ The pilot reports these as measures (section 8), not money.
 
 ## 7. Roadmap
 
-1. **WhatsApp channel.** Most Egyptian patients and clinics already use WhatsApp. It is added as another
-   adapter on the conversation core. Telegram stays as a free demo channel.
+1. **WhatsApp in production.** The channel is built. Next: a real WhatsApp Business account, and appointment
+   reminders through Meta-approved message templates (messages sent outside the 24-hour reply window need
+   them). Telegram stays as a free demo channel.
 2. **Clinical content.**
    - A clinician signs off the knowledge base, red flags and rules (the [review kit](review/clinical-review.md) is ready).
    - The 15-symptom knowledge base is replaced or extended with a licensed protocol set.

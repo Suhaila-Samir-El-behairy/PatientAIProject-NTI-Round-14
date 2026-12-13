@@ -35,6 +35,8 @@ on a CPU; no paid service is used. Recorded with Chromium playing a recording as
   - **Web chat** (`POST /chat`): free.
   - **Browser voice page** (`/voice-web`): hold to talk in Arabic or English; Whisper hears you and Piper answers,
     free and on a CPU.
+  - **WhatsApp** (Meta WhatsApp Cloud API): text and voice notes, Yes/No and slot buttons; the patient's WhatsApp
+    number opens their file without an SMS code. Needs a WhatsApp Business app; Meta charges per message.
   - **Telegram bot**: text and voice notes, one-tap phone sharing, buttons for consent and appointment slots. Free
     (needs a bot token).
   - **Phone calls and SMS** through Twilio (paid account), with a call simulator for trying it without a phone.
@@ -138,6 +140,26 @@ by Whisper, and the bot also answers them with a voice note (Piper). Consent and
 Private chats only. For a server, use webhook mode instead: set `PUBLIC_BASE_URL` and `TELEGRAM_WEBHOOK_SECRET`,
 then run `python scripts/telegram_bot.py set-webhook`.
 
+### WhatsApp
+
+Patients write or send voice notes to the hospital's WhatsApp number, in Egyptian Arabic or English. This uses
+Meta's WhatsApp Cloud API, which calls a public webhook, so the server needs an HTTPS URL (`PUBLIC_BASE_URL`).
+
+1. In [Meta for Developers](https://developers.facebook.com/), create an app with the **WhatsApp** product. Note
+   the **phone number ID** of the business number and the app's **app secret** (App settings → Basic).
+2. Create a permanent access token for a system user with `whatsapp_business_messaging` permission.
+3. In `.env`, set `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and
+   `WHATSAPP_VERIFY_TOKEN` (any long random string). Keep the token and the app secret secret. The channel stays
+   off until all four are set.
+4. In the app's WhatsApp → Configuration, set the callback URL to `https://<your host>/whatsapp/webhook`, the
+   verify token to the same random string, and subscribe to the **messages** field.
+
+WhatsApp only delivers messages from the number that owns the account. So an Egyptian sender number opens the
+patient's file without an SMS code, as SMS does. A number from abroad is asked for an Egyptian number, and gets the
+SMS code. Consent and slot choices come as buttons. Voice notes are transcribed by Whisper and answered with a
+voice note (Piper). Send `/new` to start over. Every message is a reply within WhatsApp's 24-hour window, so no
+message templates are needed. Every webhook is checked against its `X-Hub-Signature-256` signature.
+
 ### Real phone calls (Twilio)
 
 1. Buy/verify a Twilio number; put `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` in `.env`.
@@ -149,14 +171,14 @@ then run `python scripts/telegram_bot.py set-webhook`.
 
 - **Synthetic data only; not a medical device** (see the warning above).
 - The knowledge base, red-flag list and gold cases are illustrative and **not yet reviewed by a clinician**.
-- Gemini, Twilio and the live Telegram servers have **not been run with real accounts**. Every integration is
+- Gemini, Twilio, WhatsApp and the live Telegram servers have **not been run with real accounts**. Every integration is
   tested with fakes, and the free engines (Whisper, Piper) were run for real.
 - Speech has been tested with **synthesized voices only**, not with real speakers and microphones.
 - **The triage results test the scoring formula only.** The gold cases come with symptoms already extracted,
   so the language step is not measured. 0 under-triage in 52 cases still allows up to 5.6%, so the < 1% target
   is not shown yet ([evaluation report](docs/evaluation-report.md)).
-- **Run one server process.** Open emergency pages, rate limits, slot holds, conversation locks and Telegram
-  duplicate tracking live in that process's memory, and open pages are lost on a restart. Do not start more
+- **Run one server process.** Open emergency pages, rate limits, slot holds, conversation locks and Telegram and
+  WhatsApp duplicate tracking live in that process's memory, and open pages are lost on a restart. Do not start more
   than one worker until these move to a shared store.
 
 The full list, with how to check each item, and the build history are in [docs/status.md](docs/status.md).
@@ -168,7 +190,7 @@ apps/
   api/        FastAPI app, routes, middleware (auth, consent, audit)
   agents/     Orchestrator + 5 agents; shared/ holds config, schemas, LLM client, prompts, guardrails
   rag/        Embedder, indexer, retriever, reranker
-  channels/   Channel layer: shared conversation core, messaging, speech engines, Twilio, browser voice, Telegram
+  channels/   Channel layer: shared conversation core, messaging, speech engines, Twilio, browser voice, Telegram, WhatsApp
   web/        The browser voice page and the staff console (static files, no build step)
   eval/       Ragas, triage accuracy, conversation traces
   storage/    Encrypted Postgres storage: cipher, tables, key tools

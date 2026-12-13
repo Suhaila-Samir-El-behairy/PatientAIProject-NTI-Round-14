@@ -19,18 +19,32 @@ Rules:
 from __future__ import annotations
 
 import importlib.util
-import io
 import logging
 import re
-from collections import OrderedDict
 from typing import Any, Protocol
 
 import httpx
 
 from apps.agents.shared.guardrails import RedFlagDetector
 from apps.agents.shared.parsing import parse_phone
+from apps.channels.chat_apps import (
+    FAILED,
+    HEARD,
+    NEW_SESSION,
+    REPROMPT,
+    SLOW_DOWN,
+    UNSUPPORTED,
+    VOICE_OFF,
+    YES_NO,
+    SeenIds,
+    accept_transcript,
+    demo_sms,
+    lang_key,
+    to_ogg_opus,
+)
+from apps.channels.chat_apps import split_text as _split
 from apps.channels.conversations import Conversations
-from apps.channels.messaging import OutboxSender, to_e164
+from apps.channels.messaging import OutboxSender
 from apps.channels.speech import Synthesizer, Transcriber
 
 log = logging.getLogger(__name__)
@@ -48,22 +62,11 @@ WELCOME = (
     "Not a doctor and not a medical device. In an emergency call 123.\n\n"
     "/new  محادثة جديدة · start over"
 )
-NEW_SESSION = "تمام، نبدأ من الأول. احكيلي إيه اللي حاسس بيه.\nOK, starting over. What symptoms do you have?"
 PRIVATE_ONLY = "Please message me in a private chat. · كلمني في محادثة خاصة لو سمحت."
-UNSUPPORTED = "I can read text and voice notes. · بقرا الرسايل المكتوبة والصوتية بس."
-VOICE_OFF = "Voice notes are switched off here; please type. · الرسايل الصوتية مقفولة هنا، اكتب لو سمحت."
-SLOW_DOWN = "Too many messages. Please wait a minute. · رسايل كتير، استنى دقيقة لو سمحت."
-FAILED = ("Sorry, something went wrong. Please try again. If this is an emergency, call 123 now.\n"
-          "حصلت مشكلة، جرب تاني. لو دي حالة طوارئ اتصل بـ 123 دلوقتي.")
 ALREADY_IDENTIFIED = "Your file is already open in this chat. · ملفك مفتوح بالفعل في المحادثة دي."
-REPROMPT = {
-    "en": "Sorry, I didn't catch that. Send the voice note again, or type your message.",
-    "ar": "معلش، مسمعتكش كويس. ابعت الرسالة الصوتية تاني، أو اكتبها.",
-}
-HEARD = {"en": "🎙️ I heard: {text}", "ar": "🎙️ سمعتك بتقول: {text}"}
-DEMO_SMS = "📱 Demo SMS to {to} (not really sent):\n{body}"
 SHARE_PHONE = {"en": "📱 Share my phone number", "ar": "📱 ابعت رقمي"}
-YES_NO = {"en": ["Yes", "No"], "ar": ["أيوه", "لا"]}
+__all__ = ["FAILED", "HEARD", "NEW_SESSION", "REPROMPT", "SLOW_DOWN", "UNSUPPORTED", "VOICE_OFF", "YES_NO",
+           "TelegramApi", "TelegramChannel", "TelegramError", "redact_token", "split_text", "to_ogg_opus"]
 
 
 class TelegramError(RuntimeError):
@@ -128,55 +131,9 @@ class TelegramApi:
         await self._client.aclose()
 
 
-def to_ogg_opus(data: bytes) -> bytes:
-    """Any audio PyAV can read (WAV from Piper, MP3 from edge/ElevenLabs) -> OGG/Opus, as sendVoice needs."""
-    import av  # voice-local extra
-
-    out_buf = io.BytesIO()
-    with av.open(io.BytesIO(data)) as src, av.open(out_buf, "w", format="ogg") as dst:
-        stream = dst.add_stream("libopus", rate=48000, layout="mono")
-        resampler = av.AudioResampler(format="s16", layout="mono", rate=48000)
-        for frame in src.decode(audio=0):
-            for f in resampler.resample(frame):
-                for packet in stream.encode(f):
-                    dst.mux(packet)
-        for f in resampler.resample(None):
-            for packet in stream.encode(f):
-                dst.mux(packet)
-        for packet in stream.encode(None):
-            dst.mux(packet)
-    return out_buf.getvalue()
-
-
 def split_text(text: str, limit: int = MAX_TEXT) -> list[str]:
-    """Split on paragraph or line breaks so each part fits one Telegram message."""
-    parts, rest = [], text
-    while len(rest) > limit:
-        cut = max(rest.rfind("\n", 0, limit), rest.rfind(" ", 0, limit))
-        cut = cut if cut > limit // 2 else limit
-        parts.append(rest[:cut].rstrip())
-        rest = rest[cut:].lstrip()
-    return parts + ([rest] if rest else [])
-
-
-def _lang_key(language: str | None) -> str:
-    return "en" if (language or "").lower().startswith("en") else "ar"
-
-
-class _Seen:
-    """The last N update ids: Telegram may deliver an update twice (webhook retries)."""
-
-    def __init__(self, size: int = 2000):
-        self._ids: OrderedDict[int, None] = OrderedDict()
-        self._size = size
-
-    def add(self, update_id: int) -> bool:
-        if update_id in self._ids:
-            return False
-        self._ids[update_id] = None
-        if len(self._ids) > self._size:
-            self._ids.popitem(last=False)
-        return True
+    """Split so each part fits one Telegram message."""
+    return _split(text, limit)
 
 
 class TelegramChannel:
@@ -199,7 +156,7 @@ class TelegramChannel:
         self.max_voice_bytes = max_voice_bytes
         self.messages_per_minute = messages_per_minute
         self.limiter = limiter or RateLimiter()
-        self._seen = _Seen()
+        self._seen = SeenIds()
 
     # ------------------------------------------------------------------ #
     async def handle_update(self, update: dict) -> None:
@@ -254,7 +211,7 @@ class TelegramChannel:
                 return
             text = heard["text"]
             lang = lang or {"ar": "ar-EG", "en": "en"}.get(heard.get("language") or "")
-            await self._send(chat_id, HEARD[_lang_key(lang)].format(text=text))
+            await self._send(chat_id, HEARD[lang_key(lang)].format(text=text))
         elif not text:
             await self._send(chat_id, UNSUPPORTED)
             return
@@ -302,7 +259,7 @@ class TelegramChannel:
             await self._send(chat_id, VOICE_OFF)
             return None
         if (media.get("file_size") or 0) > self.max_voice_bytes:
-            await self._send(chat_id, REPROMPT[_lang_key(lang)])
+            await self._send(chat_id, REPROMPT[lang_key(lang)])
             return None
         await self._typing(chat_id)
         try:
@@ -310,15 +267,13 @@ class TelegramChannel:
             t = await self.transcriber.transcribe(audio, lang or "auto")
         except Exception:
             log.exception("telegram voice note could not be transcribed")
-            await self._send(chat_id, REPROMPT[_lang_key(lang)])
+            await self._send(chat_id, REPROMPT[lang_key(lang)])
             return None
-        text = t.text.strip()
-        urgent = bool(text) and bool(self.detector.scan(text).red_flags)
-        low = t.confidence is not None and t.confidence < self.min_confidence
-        if not text or (low and not urgent):
-            await self._send(chat_id, REPROMPT[_lang_key(lang or t.language)])
+        heard = accept_transcript(t, self.detector, self.min_confidence)
+        if heard is None:
+            await self._send(chat_id, REPROMPT[lang_key(lang or t.language)])
             return None
-        return {"text": text, "confidence": t.confidence, "language": t.language}
+        return {"text": heard.text, "confidence": heard.confidence, "language": heard.language}
 
     async def _speak(self, chat_id: int, text: str, language: str) -> None:
         if self.synthesizer is None:
@@ -330,15 +285,12 @@ class TelegramChannel:
             log.exception("telegram spoken reply failed")
 
     def _demo_sms(self, phone: str | None, since: int) -> list[str]:
-        if self.demo_outbox is None or not phone:
-            return []
-        to = to_e164(phone)
-        return [DEMO_SMS.format(to=to, body=m["body"]) for m in self.demo_outbox.messages[since:] if m["to"] == to]
+        return demo_sms(self.demo_outbox, phone, since)
 
     @staticmethod
     def _keyboard(state) -> dict:
         """Reply buttons for the question the patient is asked; typing always works too."""
-        lang, pending = _lang_key(state.patient.language), state.pending_question
+        lang, pending = lang_key(state.patient.language), state.pending_question
         if state.end_session:
             return {"remove_keyboard": True}
         if pending == "slot" and state.scheduling and state.scheduling.proposed_slots:

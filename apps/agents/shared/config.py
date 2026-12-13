@@ -69,6 +69,16 @@ class Settings(BaseSettings):
     telegram_asr: str = "whisper"          # voice notes: "whisper" | "none" (text only)
     telegram_tts: str = "piper"            # spoken reply to a voice note: "piper" | "edge" | "elevenlabs" | "none"
     telegram_messages_per_minute: int = 20 # per chat
+    # WhatsApp (apps/channels/whatsapp.py, Meta WhatsApp Cloud API). On only when all four are set.
+    whatsapp_access_token: str = ""        # secret; system-user token of the WhatsApp Business app
+    whatsapp_phone_number_id: str = ""     # the business number's id (not the number itself)
+    whatsapp_app_secret: str = ""          # secret; checks the X-Hub-Signature-256 of every webhook
+    whatsapp_verify_token: str = ""        # any random string, typed again in the Meta webhook settings
+    whatsapp_api_base: str = "https://graph.facebook.com"
+    whatsapp_api_version: str = "v24.0"
+    whatsapp_asr: str = "whisper"          # voice notes: "whisper" | "none" (text only)
+    whatsapp_tts: str = "piper"            # spoken reply to a voice note: "piper" | "edge" | "elevenlabs" | "none"
+    whatsapp_messages_per_minute: int = 20 # per sender
     oncall_bridge_number: str = ""         # E.164; if set, emergency calls are bridged to it
 
     # Phase 5: hardening

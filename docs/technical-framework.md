@@ -932,7 +932,8 @@ PatientAI/
 │   │       └── prompts.py
 │   ├── rag/                      # embedder, indexer, retriever, reranker, episodes (patient memory)
 │   ├── channels/                 # conversations.py (shared core), messaging.py, speech.py, registry.py,
-│   │                             # twilio_voice.py, twilio_sms.py, web_voice.py, telegram.py
+│   │                             # twilio_voice.py, twilio_sms.py, web_voice.py, chat_apps.py,
+│   │                             # telegram.py, whatsapp.py
 │   ├── observability/            # metrics.py (Prometheus), logging.py (redacted JSON), traces.py
 │   └── eval/                     # report.py, triage_accuracy.py, rag_eval.py, ragas_eval.py
 ├── data/
@@ -1118,6 +1119,35 @@ internet and is an unofficial endpoint. Measured on this project's CPU-only dev 
   like a bot token.
 
 Telegram is another processor outside Egypt (see the DPIA).
+
+### WhatsApp
+
+`apps/channels/whatsapp.py` turns WhatsApp Cloud API webhooks into turns of the shared core,
+`Conversations.by_address("whatsapp", wa_id, text)`: one open session per WhatsApp number. What it shares
+with the Telegram bot (voice-note rules, OGG/Opus conversion, message splitting, duplicate ids, bilingual texts)
+lives in `apps/channels/chat_apps.py`.
+
+- **Transport.** Webhook only (`POST /whatsapp/webhook`). Every delivery is checked against its
+  `X-Hub-Signature-256`, an HMAC-SHA256 of the raw body with the app secret. Without the app secret the channel
+  stays off, so unsigned webhooks are never accepted. The route answers at once and handles the payload just
+  after. `WhatsAppChannel.handle_payload()` never raises, and message ids are remembered.
+- **Identity.** WhatsApp only delivers messages from the number that owns the account. So when a session starts,
+  an Egyptian sender number is passed to `by_address` as verified, like an SMS sender, and opens the file without
+  an SMS code. It is passed only when a session starts, so it never overrides a number the patient typed later.
+  A number from abroad gets the usual question and SMS code. Anyone who can use the patient's phone can open
+  their file, the same as with SMS.
+- **Buttons.** Interactive reply buttons for consent (Yes / No) and slots (1–3; WhatsApp allows three). A tap
+  arrives as the button's title, which the orchestrator parses like typed text. If the question is longer than the
+  1,024 characters allowed above buttons, it is sent as text, followed by a short "Choose:" with the buttons.
+- **Voice notes.** Downloaded in two steps (the media's short-lived URL, then the file). The token goes only to an
+  HTTPS URL. Silence or low confidence asks again unless a red flag was heard. The spoken reply is uploaded as
+  OGG/Opus and sent as audio.
+- **24-hour window.** Every message is a reply to the patient within WhatsApp's customer-service window, so
+  no templates are needed. Reminders or other messages sent later would need Meta-approved templates; none are sent.
+- **The token.** It is sent only in the Authorization header. Errors carry Meta's error code and message, never
+  the token, and the log formatter masks anything shaped like a Meta access token.
+
+Meta is another processor outside Egypt (see the DPIA).
 
 ### Staff console
 

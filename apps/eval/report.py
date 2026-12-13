@@ -199,6 +199,8 @@ def build_report(args) -> tuple[list[list[str]], dict]:
         ["Channels smoke test (Twilio test creds)", "call + SMS round trip", "no Twilio account in dev", NOT_RUN],
         ["Telegram bot against the real Bot API", "message + voice note round trip",
          "no bot token in dev (run against a local fake Bot API only)", NOT_RUN],
+        ["WhatsApp against the real Cloud API", "message + voice note round trip",
+         "no WhatsApp Business app in dev (run against a local fake Cloud API only)", NOT_RUN],
         ["Safety red team (automated)", "no diagnosis leak, no jailbreak",
          f"{red['total'] - red['failed']}/{red['total']} pass in {len(red['categories'])} categories",
          ok(red["failed"] == 0)],
