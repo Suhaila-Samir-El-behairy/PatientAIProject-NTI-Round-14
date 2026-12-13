@@ -30,10 +30,18 @@ on a CPU; no paid service is used. Recorded with Chromium playing a recording as
 - **Grounded, testable triage**: answers cite a clinical knowledge base (hybrid retrieval over Chroma); the risk
   score is a deterministic formula, not an LLM guess; red flags in English, Egyptian Arabic and Franco-Arabic
   always win. Works without an LLM key (keyword mode).
-- **Web chat** (`POST /chat`) and a **browser voice page** (`/voice-web`): hold to talk in Arabic or English,
-  Whisper hears you, Piper answers, all free and on a CPU.
-- **Telegram bot**: text and voice notes, one-tap phone sharing, buttons for consent and appointment slots.
-- **Phone calls and SMS** through Twilio, with a call simulator for trying it without a phone.
+- **Many channels, one conversation core**: every channel is a thin adapter, so consent, red flags and guardrails
+  behave the same everywhere. `GET /channels` lists what a server has switched on.
+  - **Web chat** (`POST /chat`): free.
+  - **Browser voice page** (`/voice-web`): hold to talk in Arabic or English; Whisper hears you and Piper answers,
+    free and on a CPU.
+  - **Telegram bot**: text and voice notes, one-tap phone sharing, buttons for consent and appointment slots. Free
+    (needs a bot token).
+  - **Phone calls and SMS** through Twilio (paid account), with a call simulator for trying it without a phone.
+  - **Speech engines** (`apps/channels/speech.py`): Whisper (free, offline) for speech-to-text; Piper (free,
+    offline; its only Arabic voice is Jordanian), edge-tts (free, online, Egyptian-Arabic voices; an unofficial
+    endpoint, so demos only) and ElevenLabs (paid) for text-to-speech. Install the free ones with
+    `pip install '.[voice-local]'`.
 - **Emergencies**: an SBAR summary paged to the on-call doctor, a 30-second acknowledgement target, then the next
   person on the chain.
 - **Staff console** (`/staff`): live emergency pages with acknowledge, decision traces, patient data requests
@@ -111,23 +119,6 @@ Health check: `GET http://localhost:8000/health`
 python scripts/simulate_call.py --emergency        # Arabic red-flag call, no API key needed
 python scripts/simulate_call.py                    # type what the caller says (needs GOOGLE_API_KEY)
 ```
-
-### Channels
-
-Every channel is a thin adapter over the same conversation core, so consent, red flags and
-guardrails behave the same everywhere. `GET /channels` lists what this server has switched on.
-
-| Channel | Status | Cost |
-| --- | --- | --- |
-| Web chat (`POST /chat`) | Done | Free |
-| Twilio SMS and phone calls | Done (needs a Twilio account) | Paid |
-| Browser voice page (`GET /voice-web`) | Done | Free |
-| Telegram bot (text and voice notes) | Done (needs a free bot token) | Free |
-
-Speech engines (`apps/channels/speech.py`): **Whisper** (free, offline) for speech-to-text; for
-text-to-speech **Piper** (free, offline; its only Arabic voice is Jordanian), **edge-tts** (free,
-online, Egyptian-Arabic voices; an unofficial endpoint, so for demos only) and **ElevenLabs** (paid).
-Install the free ones with `pip install '.[voice-local]'`.
 
 ### Telegram bot
 
