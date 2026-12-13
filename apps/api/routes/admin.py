@@ -8,7 +8,9 @@ event loop, which must not be touched from a worker thread.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from dataclasses import asdict
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from apps.agents.orchestrator import Orchestrator
@@ -142,6 +144,18 @@ async def sms_outbox(_: StaffUser = Depends(require("sms:read"))) -> list[dict]:
 async def whoami(user: StaffUser = Depends(require_staff)) -> dict:
     """Who this token belongs to and what the role allows."""
     return user.public()
+
+
+@admin_router.get("/audit")
+async def audit_log(limit: int = Query(100, ge=1, le=1000), orch: Orchestrator = Depends(get_orchestrator),
+                    _: StaffUser = Depends(require("audit:read"))) -> dict:
+    """Newest audit entries first, plus whether the whole chain still verifies.
+
+    Entries hold actors, actions and SHA-256 hashes only, never message text or PII."""
+    audit = orch.repo.audit
+    entries = audit.entries
+    return {"verified": audit.verify(), "total": len(entries),
+            "entries": [asdict(e) for e in reversed(entries[-limit:])]}
 
 
 @admin_router.get("/staff")

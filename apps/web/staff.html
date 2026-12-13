@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PatientAI Staff</title>
+<link rel="stylesheet" href="/staff/staff.css">
+<script src="/staff/staff.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand">PatientAI Staff<small>Hospital staff console (synthetic data only)</small></div>
+  <div class="spacer"></div>
+  <div id="who" hidden><span id="who-name"></span> <span id="who-role" class="chip"></span>
+    <button id="signout" class="ghost" type="button">Sign out</button></div>
+</header>
+
+<main>
+  <section id="login" class="card narrow" hidden>
+    <h1>Sign in</h1>
+    <p class="muted">Paste your staff token. It is kept only in this browser tab and is sent in the
+      <code>X-Staff-Key</code> header. Ask the admin for a token (<code>scripts/staff_users.py</code>).</p>
+    <form id="login-form" autocomplete="off">
+      <label for="token">Staff token</label>
+      <input id="token" type="password" required spellcheck="false" autocomplete="off">
+      <button class="primary" type="submit">Sign in</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <nav id="tabs" role="tablist" aria-label="Sections"></nav>
+    <p id="flash" class="flash" role="status" hidden></p>
+
+    <div id="panel-pages" class="panel" role="tabpanel" hidden>
+      <div class="toolbar">
+        <h2>Emergency pages</h2>
+        <label class="check"><input id="pages-all" type="checkbox"> Show closed pages</label>
+        <span id="pages-updated" class="muted small"></span>
+      </div>
+      <div id="pages-list" class="stack"></div>
+    </div>
+
+    <div id="panel-sessions" class="panel" role="tabpanel" hidden>
+      <div class="toolbar">
+        <h2>Sessions</h2>
+        <label class="check"><input id="sessions-active" type="checkbox"> Active only</label>
+        <button id="sessions-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <p class="muted small">Decision traces only. Message text is never stored here.</p>
+      <div class="split">
+        <div class="table-wrap"><table id="sessions-table">
+          <thead><tr><th>Started</th><th>Channel</th><th>Patient</th><th>Step</th><th>Band</th><th>Turns</th></tr></thead>
+          <tbody></tbody></table></div>
+        <div id="trace" class="card pad"><p class="muted">Select a session to see its decision trace.</p></div>
+      </div>
+    </div>
+
+    <div id="panel-patients" class="panel" role="tabpanel" hidden>
+      <h2>Patient rights requests</h2>
+      <p class="warn">Check the requester's identity before you act. Every action is written to the audit log
+        under your name.</p>
+      <form id="patient-form" class="row">
+        <label for="patient-id" class="sr">Patient id</label>
+        <input id="patient-id" placeholder="Patient id, for example P0001" required pattern="[A-Za-z0-9_\-]{1,40}">
+        <button class="primary" type="submit">Export data</button>
+      </form>
+      <div id="patient-result"></div>
+    </div>
+
+    <div id="panel-staff" class="panel" role="tabpanel" hidden>
+      <h2>Staff users</h2>
+      <p class="muted small">Add, disable or rotate tokens with <code>python scripts/staff_users.py</code> on the server.</p>
+      <div class="table-wrap"><table id="staff-table">
+        <thead><tr><th>Name</th><th>Role</th><th>Roster id</th><th>Permissions</th></tr></thead>
+        <tbody></tbody></table></div>
+    </div>
+
+    <div id="panel-sms" class="panel" role="tabpanel" hidden>
+      <div class="toolbar"><h2>SMS outbox (development)</h2>
+        <button id="sms-refresh" class="ghost" type="button">Refresh</button></div>
+      <p class="muted small">Messages the server would have sent without Twilio. Contains verification codes.</p>
+      <div class="table-wrap"><table id="sms-table">
+        <thead><tr><th>Sent</th><th>To</th><th>Message</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div id="panel-audit" class="panel" role="tabpanel" hidden>
+      <div class="toolbar"><h2>Audit log</h2>
+        <span id="audit-status" class="chip"></span>
+        <button id="audit-refresh" class="ghost" type="button">Refresh</button></div>
+      <p class="muted small">Newest first. Hashes only: no message text, names of patients or phone numbers.</p>
+      <div class="table-wrap"><table id="audit-table">
+        <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Agent / tool</th><th>Entry hash</th></tr></thead>
+        <tbody></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-body"></p>
+    <div id="confirm-extra"></div>
+    <div class="row end">
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="confirm-ok" value="ok" class="danger">Confirm</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

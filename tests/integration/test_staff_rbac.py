@@ -86,6 +86,9 @@ def test_wrong_or_missing_token(client, staff):
     ("sara", "get", "/admin/sms/outbox", False),
     ("root", "get", "/admin/sms/outbox", True),
     ("root", "get", "/admin/staff", True),
+    ("amira", "get", "/admin/audit", False),
+    ("sara", "get", "/admin/audit", False),
+    ("root", "get", "/admin/audit", True),
 ])
 def test_role_permissions(client, staff, who, method, path, allowed):
     r = getattr(client, method)(path, headers=as_(staff[who]))

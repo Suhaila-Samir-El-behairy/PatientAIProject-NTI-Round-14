@@ -67,6 +67,19 @@ In the demo, SMS is not really sent. With `DEMO_SHOW_SMS=true` (on in `docker co
 messages "sent" to the number you gave, such as the 6-digit code, so you can finish the whole journey. Try
 `01000000001` (Ahmed, a returning synthetic patient).
 
+### Staff console
+
+Open **http://localhost:8000/staff** and sign in with a staff token. Clinicians see emergency pages as they
+arrive (with the SBAR summary and a 30 s timer) and acknowledge them; reception handles patient data requests
+(export, withdraw consent, erase); admins also see staff, the SMS outbox and the audit log, with a check that
+its hash chain is intact. Each person sees only what their role allows. Create tokens with:
+
+```bash
+python scripts/staff_users.py add dr.amira clinician --contact D011
+```
+
+![The staff console: an open emergency page with its SBAR summary, on-call chain and acknowledge button](docs/media/staff-console.png)
+
 Health check: `GET http://localhost:8000/health`
 
 ### Try a phone call without a phone
@@ -113,6 +126,7 @@ Install the free ones with `pip install '.[voice-local]'`.
 | After Phase 5 | Prometheus run against the live API; patient data rights (withdraw consent in conversation, export, erasure); per-user staff accounts with roles; **encrypted persistent storage** (`DATABASE_URL`: Postgres, AES-256-GCM per row, key rotation, conversations and bookings survive restarts; tested on Postgres 16) |
 | Portfolio 1. Channel layer | Done: every channel goes through one conversation core (`apps/channels/conversations.py`); outbound messages behind one `MessageSender` interface; speech engines in one registry, with **free** engines added (Piper offline TTS, edge-tts with Egyptian-Arabic voices) next to Whisper and ElevenLabs; `GET /channels` shows what is switched on. Twilio is now one adapter among others |
 | Portfolio 2. Browser voice page | Done: `GET /voice-web`, hold-to-talk (or tap, or keyboard) in Arabic (RTL) and English, Whisper speech-to-text and Piper text-to-speech on a CPU, re-asks on silence or unclear speech (red flags are acted on anyway), typing fallback, the browser's own voice if synthesis fails, live triage band, booking and page cards, per-step timings, demo SMS inbox. Checked in Chromium with a real recording as the microphone, desktop and phone layouts |
+| Portfolio: staff console | Done: `GET /staff`, role-aware tabs (emergency pages with acknowledge, session traces, patient rights, staff, SMS outbox, audit log with chain check), strict CSP, token only in the tab's `sessionStorage`. Checked in Chromium as clinician, reception and admin, desktop and phone |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 > Still **not done**: clinician sign-off, a manual red team, and the PDPC licence and cross-border
@@ -155,7 +169,7 @@ apps/
   agents/     Orchestrator + 5 agents; shared/ holds config, schemas, LLM client, prompts, tools
   rag/        Embedder, indexer, retriever, reranker
   channels/   Channel layer: shared conversation core, messaging, speech engines, Twilio and browser voice
-  web/        The browser voice page (one HTML file, no build step)
+  web/        The browser voice page and the staff console (static files, no build step)
   eval/       Ragas, triage accuracy, conversation traces
   storage/    Encrypted Postgres storage: cipher, tables, key tools
 data/         Synthetic patients, knowledge base, gold eval cases

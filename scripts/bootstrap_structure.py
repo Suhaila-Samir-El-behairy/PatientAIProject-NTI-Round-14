@@ -24,7 +24,7 @@ STRUCTURE = {
         "communication.py", "escalation.py",
     ],
     "apps/agents/shared":    ["__init__.py", "config.py", "llm.py",
-                              "schemas.py", "prompts.py", "tools.py"],
+                              "schemas.py", "prompts.py"],
 
     # ----- apps/rag -----
     "apps/rag":              ["__init__.py", "embedder.py", "retriever.py",

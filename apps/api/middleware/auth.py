@@ -32,6 +32,7 @@ PERMISSIONS = {
     "patients:rights",  # export, withdraw consent, erase (Law 151 requests)
     "sms:read",         # development SMS outbox (contains verification codes)
     "staff:read",       # list staff users
+    "audit:read",       # audit chain (hashes, actors, actions; no PII) and its integrity check
 }
 ROLES: dict[str, frozenset[str]] = {
     "clinician": frozenset({"pages:read", "pages:ack", "sessions:read"}),

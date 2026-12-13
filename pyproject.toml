@@ -55,7 +55,7 @@ where = ["."]
 include = ["apps*"]
 
 [tool.setuptools.package-data]
-"apps.web" = ["*.html"]
+"apps.web" = ["*.html", "*.js", "*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

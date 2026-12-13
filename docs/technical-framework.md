@@ -906,8 +906,7 @@ PatientAI/
 │   │       ├── text.py           # Arabic/English normalization
 │   │       ├── llm.py            # LLM client factory
 │   │       ├── schemas.py        # all Pydantic contracts (§5.2.1)
-│   │       ├── prompts.py
-│   │       └── tools.py
+│   │       └── prompts.py
 │   ├── rag/                      # embedder, indexer, retriever, reranker, episodes (patient memory)
 │   ├── channels/                 # conversations.py (shared core), messaging.py, speech.py, registry.py,
 │   │                             # twilio_voice.py, twilio_sms.py
@@ -1068,6 +1067,27 @@ Models: Whisper `small` by default (CPU), Piper voices `ar_JO-kareem-medium` and
 on first use (`PIPER_AUTO_DOWNLOAD`). Piper has no Egyptian voice; edge-tts has (`ar-EG-SalmaNeural`) but needs
 internet and is an unofficial endpoint. Measured on this project's CPU-only dev machine: speech-to-text 1.8–3.6 s
 (the first call includes loading the model), agents under 0.1 s in keyword mode, speech 0.2–2 s.
+
+### Staff console
+
+`GET /staff` serves a static page (`apps/web/staff.html`, `staff.js`, `staff.css`; no framework or build step).
+The page holds no data: after sign-in it calls the same staff API as any other client, with the token in
+`X-Staff-Key`, and shows only the tabs the role's permissions allow (from `GET /admin/me`).
+
+- **Emergency pages**: refreshed every 5 s, open pages first with the time waiting against the 30 s target,
+  the SBAR summary, the on-call chain and who was paged. A clinician acknowledges as themselves (the button is
+  off if they are not on that page's chain); an admin picks the contact. The tab title shows the open count.
+- **Sessions**: summaries and the decision trace of one session (no message text).
+- **Patient rights** (reception, admin): export with a JSON download, withdraw consent, erase (the patient id
+  must be typed to confirm).
+- **Staff**, **SMS outbox** and **Audit log** (admin). `GET /admin/audit` returns the newest entries and
+  whether the whole hash chain still verifies.
+
+Browser safety: the token is kept in `sessionStorage` (gone when the tab closes) and never in a cookie, so
+there is no CSRF; all text is rendered with `textContent`; the page and its files are sent with a strict CSP
+(scripts and styles only from the server, no inline code, `frame-ancestors 'none'`), `Referrer-Policy:
+no-referrer` and `Cache-Control: no-store`. The server still checks every permission; hiding a tab is only
+for convenience.
 
 Found while testing with the real libraries: PyAV 19 removed an argument that faster-whisper 1.2 passes, so
 `voice-local` pins `av<19`.

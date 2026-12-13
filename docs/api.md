@@ -107,6 +107,9 @@ curl -s localhost:8000/chat -H 'content-type: application/json' \
 
 ## Staff: pager (`/pages`) and admin (`/admin`)
 
+A browser console for these endpoints is at **`GET /staff`** (sign in with your token; see
+technical framework, "Staff console").
+
 Every staff call needs the header `X-Staff-Key: <your personal token>`. Tokens and roles are managed with
 `python scripts/staff_users.py` (see `docs/runbook.md` §3):
 - a missing or wrong token returns **401**; after 10 wrong tokens in a minute from one IP, **429** for that minute;
@@ -121,7 +124,7 @@ Production plan: hospital SSO mapped to the same roles.
 | --- | --- |
 | `clinician` | Read pages, acknowledge pages **as themselves** (their roster `contact_id`), read session summaries and traces |
 | `reception` | Read pages, read session summaries and traces, patient data requests (export, withdraw consent, erase) |
-| `admin` | Everything, including the SMS outbox, the staff list, and acknowledging for another contact |
+| `admin` | Everything, including the SMS outbox, the staff list, the audit log, and acknowledging for another contact |
 
 | Method | Path                     | Purpose                                                   |
 | ------ | ------------------------ | --------------------------------------------------------- |
@@ -132,6 +135,7 @@ Production plan: hospital SSO mapped to the same roles.
 | GET    | `/admin/sessions/{id}/trace` | The agent decisions of one session, as readable lines (technical framework §10.1); no message text |
 | GET    | `/admin/me`              | Who the token belongs to: name, role, roster id, permissions |
 | GET    | `/admin/staff`           | Admin: staff users (names, roles, roster ids; never tokens or hashes) |
+| GET    | `/admin/audit?limit=100` | Admin (`audit:read`): newest audit entries first (actors, actions, hashes; no PII) and `verified`, the result of checking the whole hash chain. `limit` 1–1000 |
 | GET    | `/admin/sms/outbox`      | Dev/demo: SMS "sent" without Twilio credentials (verification codes, confirmations) |
 | GET    | `/admin/patients/{id}/export` | Subject access request: the whole record (identity, clinical, consent log, episodes). 404 if unknown or erased |
 | POST   | `/admin/patients/{id}/consent/withdraw` | Optional body `{"scope": "clinical"}`. Returns `{"revoked": true}` or `false` if none was active |
