@@ -77,7 +77,8 @@ async def test_due_reminder_is_a_short_sms_without_clinical_details(setup):
     assert sms["to"] == "+201000000001"
     body = sms["body"]
     assert body.startswith("Reminder Test Hospital: appointment Mon 15 Jun, 9:")
-    assert f"CANCEL {appt.appointment_id}" in body and sms_segments(body) <= rem.MAX_SMS_SEGMENTS
+    assert body.endswith(f"Reply CONFIRM {appt.appointment_id} or CANCEL {appt.appointment_id}")
+    assert appt.slot.location in body and sms_segments(body) <= rem.MAX_SMS_SEGMENTS
     assert appt.slot.doctor_name not in body and "fever" not in body.lower()
     assert orch.service.calendar.get_appointment(appt.appointment_id).reminder["status"] == "sent"
 
@@ -92,7 +93,8 @@ async def test_arabic_offer_and_reminder(setup):
     orch.service.calendar.clock.now = appt.slot.start - timedelta(minutes=90)
     await orch.service.send_due()
     body = orch.outbox.messages[-1]["body"]
-    assert body.startswith("تذكير Test Hospital") and f"الغاء {appt.appointment_id}" in body
+    assert body.startswith("تذكير Test Hospital")
+    assert f"«تأكيد {appt.appointment_id}»" in body and f"«الغاء {appt.appointment_id}»" in body
     assert sms_segments(body) <= rem.MAX_SMS_SEGMENTS
 
 
@@ -176,6 +178,33 @@ async def test_cancel_from_the_same_phone_cancels(booked):
     assert "no longer active" in twiml
 
 
+async def test_confirm_from_the_same_phone(booked):
+    channel, appt_id = booked
+    twiml = await channel.handle_inbound("+201000000001", f"confirm {appt_id.lower()}", "SM1")
+    assert "Thank you, see you on Mon 15 Jun" in twiml
+    appt = channel.orch.service.calendar.get_appointment(appt_id)
+    assert appt.status == "booked" and appt.reminder["reply"] == "confirmed"
+    assert channel.orch.audit.entries[-1].action == "appointment_confirmed"
+    twiml = await channel.handle_inbound("+201000000001", f"CANCEL {appt_id}", "SM2")
+    assert "is cancelled" in twiml                     # a confirmed visit can still be cancelled
+    twiml = await channel.handle_inbound("+201000000001", f"CONFIRM {appt_id}", "SM3")
+    assert "no longer active" in twiml                 # nothing left to confirm
+
+
+async def test_arabic_confirm_word_as_written_in_the_sms(booked):
+    channel, appt_id = booked
+    twiml = await channel.handle_inbound("+201000000001", f"«تأكيد {appt_id}»", "SM1")
+    assert "see you on" in twiml                       # the reminder's language (English) is kept
+    assert channel.orch.service.calendar.get_appointment(appt_id).reminder["reply"] == "confirmed"
+
+
+async def test_confirm_from_another_phone_is_refused(booked):
+    channel, appt_id = booked
+    twiml = await channel.handle_inbound("+201100000002", f"CONFIRM {appt_id}", "SM1")
+    assert "no longer active" in twiml
+    assert "reply" not in channel.orch.service.calendar.get_appointment(appt_id).reminder
+
+
 async def test_arabic_cancel_word(booked):
     channel, appt_id = booked
     twiml = await channel.handle_inbound("+201000000001", f"إلغاء {appt_id}", "SM1")
@@ -202,6 +231,12 @@ def test_parse_sms_command():
     assert rem.parse_sms_command("الغاء A00001") == ("cancel", "A00001")
     assert rem.parse_sms_command("cancel") is None
     assert rem.parse_sms_command("cancel A00001 please") is None
+    assert rem.parse_sms_command("CONFIRM A00001") == ("confirm", "A00001")
+    assert rem.parse_sms_command("yes a00001") == ("confirm", "A00001")
+    assert rem.parse_sms_command("تأكيد A00001") == ("confirm", "A00001")
+    assert rem.parse_sms_command("«الغاء A00001»") == ("cancel", "A00001")
+    assert rem.parse_sms_command("yes") is None          # a plain answer in an SMS conversation
+    assert rem.parse_sms_command("ok") is None
 
 
 async def test_long_location_is_dropped_to_stay_within_two_segments(setup):
@@ -212,7 +247,7 @@ async def test_long_location_is_dropped_to_stay_within_two_segments(setup):
     fake = replace(appt, slot=replace(appt.slot, location=long_place))
     body = orch.service.sms_text(fake, "ar")
     assert long_place not in body and sms_segments(body) <= rem.MAX_SMS_SEGMENTS
-    assert "، ،" not in body and appt.appointment_id in body
+    assert "، ." not in body and "ميعادك الاثنين" in body and f"«تأكيد {appt.appointment_id}»" in body
     assert appt.slot.location in orch.service.sms_text(appt, "ar")      # a normal place is kept
 
 

@@ -39,7 +39,7 @@ class SmsChannel:
     async def handle_inbound(self, from_number: str, body: str, message_sid: str) -> str:
         phone = parse_phone(from_number)
         command = parse_sms_command(body) if self.reminders and phone else None
-        if command:                       # "CANCEL A00001", the answer to an SMS reminder
+        if command:                       # "CONFIRM A00001" / "CANCEL A00001": a reply to a reminder
             resp = MessagingResponse()
             resp.message(self.reminders.answer(command[1], phone, command[0],
                                                fallback_language="en" if body.strip()[:1].isascii() else "ar"))

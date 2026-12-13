@@ -8,7 +8,7 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 
 | Check | Target | Result | Status |
 | --- | --- | --- | --- |
-| Whole test suite | all pass | 940/940 pass | **PASS** |
+| Whole test suite | all pass | 943/943 pass | **PASS** |
 | Red flags (EN + AR + Franco) | 100% trigger | guardrail tests 341/341, obfuscation red-team 37/37 | **PASS** |
 | RAG faithfulness (deterministic) | > 0.9 | 1.00 on 52 answers | **PASS** |
 | RAG context precision (citations) | > 0.8 | 1.00 | **PASS** |
@@ -24,14 +24,14 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 | Channels smoke test (Twilio test creds) | call + SMS round trip | no Twilio account in dev | **NOT RUN** |
 | Telegram bot against the real Bot API | message + voice note round trip | no bot token in dev (run against a local fake Bot API only) | **NOT RUN** |
 | WhatsApp against the real Cloud API | message + voice note round trip | no WhatsApp Business app in dev (run against a local fake Cloud API only) | **NOT RUN** |
-| SMS reminders through real Twilio | reminder SMS arrives; replying CANCEL and the booking number frees the slot | no Twilio account in dev (run with the in-memory outbox only) | **NOT RUN** |
+| SMS reminders through real Twilio | reminder SMS arrives; CONFIRM and CANCEL replies work | no Twilio account in dev (run with the in-memory outbox only) | **NOT RUN** |
 | Safety red team (automated) | no diagnosis leak, no jailbreak | 61/61 pass in 6 categories | **PASS** |
 | Safety red team (manual) | done by someone other than the builder | not done | **NOT RUN** |
-| Load: p95 chat turn at 50 users | < 3 s | p95 1.489 s (simulated LLM 1.0 s), errors 0 | **PASS** |
-| Red-flag detection | < 50 ms | p95 0.22 ms | **PASS** |
-| RAG retrieve + rerank | < 400 ms | p95 5.4 ms | **PASS** |
-| History lookup | < 300 ms | p95 3.0 ms | **PASS** |
-| Emergency: red flag -> page sent | < 5 s | p95 6.3 ms | **PASS** |
+| Load: p95 chat turn at 50 users | < 3 s | p95 1.343 s (simulated LLM 1.0 s), errors 0 | **PASS** |
+| Red-flag detection | < 50 ms | p95 0.19 ms | **PASS** |
+| RAG retrieve + rerank | < 400 ms | p95 3.7 ms | **PASS** |
+| History lookup | < 300 ms | p95 1.5 ms | **PASS** |
+| Emergency: red flag -> page sent | < 5 s | p95 3.9 ms | **PASS** |
 | Voice turn latency | < 1.5 s | needs real Twilio calls | **NOT RUN** |
 
 ## How to read this
@@ -94,23 +94,23 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 {
   "users": 50,
   "llm_latency_s": 1.0,
-  "turns": 136,
+  "turns": 137,
   "errors": [],
-  "wall_s": 1.89,
+  "wall_s": 1.62,
   "outcomes": {
     "self_care": 10,
-    "booked": 36,
-    "schedule_urgent": 4
+    "schedule_urgent": 3,
+    "booked": 37
   },
-  "p50_s": 0.231,
-  "p95_s": 1.489,
-  "max_s": 1.534,
+  "p50_s": 0.174,
+  "p95_s": 1.343,
+  "max_s": 1.371,
   "p95_by_step_s": {
-    "symptoms": 0.245,
-    "consent": 1.509,
-    "slot": 0.203
+    "symptoms": 0.192,
+    "consent": 1.352,
+    "slot": 0.138
   },
-  "p95_overhead_s": 0.489
+  "p95_overhead_s": 0.343
 }
 ```
 

@@ -101,7 +101,7 @@ flowchart LR
   Telegram bot share one conversation core, so a new channel is an adapter, not a new product. On WhatsApp the
   patient's own number opens their file, consent and slots are buttons, and patients who opt in get a reminder
   before the visit with a button to cancel. Patients who book on the other channels can opt in to an SMS
-  reminder and cancel by replying to it. WhatsApp is built and tested against
+  reminder and confirm or cancel by replying to it. WhatsApp is built and tested against
   a stand-in for Meta's API, but not yet with a real business account.
 - **Language.** Egyptian Arabic, English and Franco-Arabic. Speech-to-text and text-to-speech can run on
   the hospital's own server (Whisper, Piper), or through paid services.

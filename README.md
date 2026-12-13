@@ -42,7 +42,7 @@ on a CPU; no paid service is used. Recorded with Chromium playing a recording as
     (needs a bot token).
   - **Phone calls and SMS** through Twilio (paid account), with a call simulator for trying it without a phone.
   - **SMS reminders** for bookings made on any channel but WhatsApp: asked after booking, sent before the visit,
-    cancelled by replying `CANCEL <ref>`.
+    confirmed or cancelled by replying `CONFIRM <ref>` or `CANCEL <ref>`.
   - **Speech engines** (`apps/channels/speech.py`): Whisper (free, offline) for speech-to-text; Piper (free,
     offline; its only Arabic voice is Jordanian), edge-tts (free, online, Egyptian-Arabic voices; an unofficial
     endpoint, so demos only) and ElevenLabs (paid) for text-to-speech. Install the free ones with
@@ -181,8 +181,9 @@ Patients who book on the web chat, the browser voice page, a phone call, Telegra
 Set `SMS_REMINDERS=true`. After the booking the assistant asks "Would you like an SMS reminder 24 hours before your
 appointment?" (spoken on calls). Only a yes gets one. The SMS goes to the patient's phone `REMINDER_HOURS_BEFORE`
 hours before the visit, in their language, and holds the hospital, the day and time, the place and the booking
-number, within 2 SMS segments. It never names the doctor, the clinic type or symptoms. To cancel, the patient
-replies `CANCEL A00012` (or `الغاء A00012`) from the same number, and the slot is freed. WhatsApp bookings get the
+number, within 2 SMS segments. It never names the doctor, the clinic type or symptoms. The patient replies from
+the same number: `CONFIRM A00012` (or `تأكيد A00012`) to confirm, or `CANCEL A00012` (or `الغاء A00012`) to cancel
+and free the slot. WhatsApp bookings get the
 WhatsApp reminder above instead. Reminders go through the same sender as booking confirmations: Twilio when it is
 configured, otherwise the in-memory outbox (`GET /admin/sms/outbox`).
 

@@ -210,10 +210,11 @@ appointment can opt in, and only the number the reminder went to can confirm or 
 `reminders: {template, hours_before}` when they are on.
 
 SMS reminders (`SMS_REMINDERS=true`) add no route either. On `/chat` and the other conversation channels, a booking
-can be followed by `awaiting: "reminder"` (answer yes or no). An inbound SMS of the form `CANCEL <appointment_id>`
-(also `STOP`, `الغاء`) to `/sms/incoming` cancels the appointment if it comes from the number the reminder is for;
-it does not reach the conversation. The `sms` entry of `GET /channels` shows
-`reminders: {hours_before, sent_by, offered_on, cancel}` when they are on.
+can be followed by `awaiting: "reminder"` (answer yes or no). An inbound SMS to `/sms/incoming` of the form
+`CONFIRM <appointment_id>` (also `YES`, `OK`, `تأكيد`, `اكد`) confirms the appointment, and `CANCEL <appointment_id>`
+(also `STOP`, `الغاء`) cancels it, if it comes from the number the reminder is for. Such a reply does not reach the
+conversation. The `sms` entry of `GET /channels` shows `reminders: {hours_before, sent_by, offered_on, replies}`
+when they are on.
 
 Messages understood: text, reply-button taps, voice notes and audio (Whisper), and `/new` (start over),
 `/start` and `/help` (welcome and safety note). Images, stickers and other types get a short explanation.

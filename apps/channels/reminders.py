@@ -8,8 +8,8 @@ Two channels, one service:
   ``remind:confirm:<id>`` and ``remind:cancel:<id>``.
 - **SMS** (bookings made by web chat, phone, SMS, the browser voice page or Telegram). After the
   booking the assistant asks "Would you like an SMS reminder?" (``Orchestrator``, step
-  ``reminder``). The SMS ends with "to cancel, reply CANCEL <id>"; ``SmsChannel`` passes such a
-  reply here (``parse_sms_command``).
+  ``reminder``). The SMS ends with "reply CONFIRM <id> or CANCEL <id>" (Arabic: تأكيد / الغاء);
+  ``SmsChannel`` passes such a reply here (``parse_sms_command``) before the conversation sees it.
 
 Rules for both:
 
@@ -51,11 +51,17 @@ SendTemplate = Callable[[str, str, str, list], Awaitable[object]]
 Action = Literal["yes", "no", "confirm", "cancel"]
 Channel = Literal["whatsapp", "sms"]
 MAX_SMS_SEGMENTS = 2
-_SMS_CANCEL = re.compile(r"^\s*(?:cancel|stop|الغاء|إلغاء|الغي|إلغي)\s+([A-Za-z]\d{3,8})\s*$", re.IGNORECASE)
+_SMS_WORDS: dict[str, tuple[str, ...]] = {
+    "confirm": ("confirm", "yes", "ok", "تأكيد", "تاكيد", "أكد", "اكد"),
+    "cancel": ("cancel", "stop", "الغاء", "إلغاء", "الغي", "إلغي"),
+}
+_SMS_COMMAND = re.compile(
+    r"^\s*[«\"']?\s*(" + "|".join(w for ws in _SMS_WORDS.values() for w in ws)
+    + r")\s+([A-Za-z]\d{3,8})\s*[»\"']?\s*[.!]?\s*$", re.IGNORECASE)
 
 SMS_REMINDER = {
-    "en": "Reminder {hospital}: appointment {when}, {location}. Ref {ref}. To cancel reply CANCEL {ref}",
-    "ar": "تذكير {hospital}: ميعادك {when}، {location}. رقم {ref}. للإلغاء ابعت الغاء {ref}",
+    "en": "Reminder {hospital}: appointment {when}{place}. Reply CONFIRM {ref} or CANCEL {ref}",
+    "ar": "تذكير {hospital}: ميعادك {when}{place}. ابعت «تأكيد {ref}» أو «الغاء {ref}»",
 }
 
 OFFER = {
@@ -94,9 +100,15 @@ def meta_definitions(template: dict, languages: dict[str, str]) -> list[dict]:
 
 
 def parse_sms_command(text: str) -> tuple[Action, str] | None:
-    """'CANCEL A00001' / 'الغاء A00001' -> ('cancel', 'A00001'); anything else -> None."""
-    m = _SMS_CANCEL.match(text or "")
-    return ("cancel", m.group(1).upper()) if m else None
+    """'CONFIRM A00001' / 'تأكيد A00001' -> ('confirm', 'A00001'); 'CANCEL A00001' / 'الغاء A00001' ->
+    ('cancel', 'A00001'); anything else -> None. The booking number is required, so an ordinary "yes" or
+    "cancel" in an SMS conversation is never taken for an answer to a reminder."""
+    m = _SMS_COMMAND.match(text or "")
+    if not m:
+        return None
+    word = m.group(1).lower()
+    action = next(a for a, words in _SMS_WORDS.items() if word in words)
+    return action, m.group(2).upper()
 
 
 def parse_payload(payload: str) -> tuple[Action, str] | None:
@@ -174,9 +186,10 @@ class ReminderService:
     def sms_text(self, appt: Appointment, lang: str) -> str:
         when = format_when(appt.slot.start.astimezone(self.calendar.tz), lang)
         fields = {"hospital": self.hospital_name, "when": when, "ref": appt.appointment_id}
-        body = SMS_REMINDER[lang].format(location=appt.slot.location, **fields)
+        sep = "، " if lang == "ar" else ", "
+        body = SMS_REMINDER[lang].format(place=f"{sep}{appt.slot.location}", **fields)
         if sms_segments(body) > MAX_SMS_SEGMENTS:     # drop the place before breaking the 2-segment rule
-            body = SMS_REMINDER[lang].format(location="", **fields).replace(", ,", ",").replace("، ،", "،")
+            body = SMS_REMINDER[lang].format(place="", **fields)
         return body
 
     async def _deliver(self, appt: Appointment, r: dict) -> None:

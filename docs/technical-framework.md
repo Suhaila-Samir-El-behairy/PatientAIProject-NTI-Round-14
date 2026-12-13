@@ -1168,11 +1168,14 @@ lives in `apps/channels/chat_apps.py`.
     phone is known, the reminder would not already be due, and none was chosen yet. Yes turns it on; no, or two
     unclear answers, turns it off; then the session closes as before. A red flag or "human please" still wins at
     this step. WhatsApp sessions are never asked: they get the WhatsApp offer.
-  - *Sending.* The same loop sends `Reminder <hospital>: appointment <when>, <place>. Ref <id>. To cancel reply
-    CANCEL <id>` (or the Arabic text) through the `MessageSender`. If it would be over 2 segments, the place is
+  - *Sending.* The same loop sends `Reminder <hospital>: appointment <when>, <place>. Reply CONFIRM <id> or
+    CANCEL <id>` (Arabic: `ابعت «تأكيد <id>» أو «الغاء <id>»`) through the `MessageSender`. If it would be over 2 segments, the place is
     dropped. No doctor, specialty or symptoms.
-  - *Answers.* `SmsChannel` checks each inbound SMS for `CANCEL <id>` / `STOP <id>` / `الغاء <id>` before the
-    conversation. Only the number the reminder is for can cancel; anyone else is told the booking is not active.
+  - *Answers.* `SmsChannel` checks each inbound SMS for a reply word and a booking number before the
+    conversation: `CONFIRM` / `YES` / `OK` / `تأكيد` / `اكد` confirm, `CANCEL` / `STOP` / `الغاء` cancel. The
+    number is required, so a plain "yes" in an SMS conversation is never taken for a reply. Only the number the
+    reminder is for can answer; anyone else is told the booking is not active. A confirmed visit can still be
+    cancelled. Both are audited (`appointment_confirmed`, `appointment_cancelled`) and counted in the metric.
 - **The token.** It is sent only in the Authorization header. Errors carry Meta's error code and message, never
   the token, and the log formatter masks anything shaped like a Meta access token.
 
