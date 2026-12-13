@@ -24,6 +24,13 @@ Without Docker:
 pip install -e ".[dev,postgres]" && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
 ```
 
+> **One process only.** Never add `--workers N`, and never run two API containers behind a load balancer.
+> Several things live in the process's memory: open pages and their 30-second watchdog, rate limits,
+> slot holds, per-session locks and Telegram duplicate tracking. A second worker would not see the first
+> worker's pages, and a patient could be booked into a slot another worker is holding. A restart drops
+> open pages, even with Postgres (conversations and bookings survive). After a restart during the pilot,
+> check the on-call phone. Scaling out needs a shared store (Redis or Postgres) for these first.
+
 ### Before a demo or a go-live
 
 1. `pytest` is green.

@@ -1,261 +1,260 @@
-# Patient AI Assistant
-### *A 24/7 Digital Front Door for the Hospital* (Business Proposal)
+# PatientAI: an Egyptian-Arabic front door for hospital patient access
 
-Hospitals lose time, money, and patient trust to a problem that is largely **administrative**: phone lines are jammed, receptionists repeat the same questions, clinicians lack context when patients call, and there is no consistent way to determine who needs help first.
+### Business proposal
 
-The **Patient AI Assistant** is a 24/7 intelligent front door that answers calls and chats, remembers every patient, routes them to the right resource, and flags emergencies in seconds. It works alongside staff *— not in place of them —* and is designed to deliver measurable savings within the first year of deployment.
+> **Status.** PatientAI is a working prototype built as a portfolio project. It runs on **synthetic data
+> only**, it is **not a medical device**, and its clinical content has **not been reviewed by a clinician**
+> yet. This proposal describes what a 90-day pilot with a hospital would test, and what must be true
+> before real patients use it ([docs/status.md](status.md) lists every open item).
 
----
+## Summary
 
-## 1. The Problem
+Many patients reach an Egyptian hospital by phone first. When the line is busy they wait, hang up, or
+come to the emergency department because it was the only door that answered.
 
-Hospitals face the same five frustrations every day. None of them require new medicine to solve; they require better **coordination**.
+PatientAI answers that first contact, by phone, chat, SMS or messaging app, **in Egyptian Arabic or
+English**, at any hour. It does four things:
+- finds the patient's file;
+- asks what is wrong;
+- books the right clinic within a time that fits how urgent it sounds;
+- hands over to a person when needed.
 
-### 1.1 Wasted Time
-* Patients repeat the same information to every person they speak with.  
-* Receptionists spend 40–60% of their day on questions that do not need a human.  
-* Clinicians enter visits without context, so the first 3–5 minutes are spent catching up.
+Emergency warning signs are caught first, in any message: the patient is told to call 123 and the
+on-call doctor is paged within seconds with a short summary.
 
-### 1.2 Limited Availability
-* Phone lines are closed at night and on weekends.  
-* Booking the right specialist can take multiple callbacks.  
-* Emergency room capacity is invisible to patients until they arrive.
+It is positioned as an **administrative front door** (access, routing, booking, call-centre overflow),
+**not** as a diagnosis or triage product. That choice is deliberate, and is explained in section 6.
 
-### 1.3 Long Call Times
-* Average wait to reach a human: 4–12 minutes during peak hours.  
-* 20–30% of callers abandon before being answered.  
-* Each abandoned call is a lost visit and a frustrated patient.
+What makes it different from what Egyptian patients already use:
 
-### 1.4 No Continuity
-* Every call starts from zero.  
-* Clinicians do not remember a patient they saw 3 months ago.  
-* Follow-ups depend on the patient remembering to call back.
-
-### 1.5 No Prioritization
-* Calls are answered in the order they arrive.  
-* A chest-pain patient may wait behind a prescription refill.  
-* Risk is identified too late.
-
----
-
-## 2. The Solution and Who It Serves
-
-```mermaid
-flowchart TB
-    AI["Patient AI Assistant: Always-on, multilingual, remembers everything"]
-
-    AI -->|Faster answers, no repetition, 24/7 access| P["Patients"]
-    AI -->|Fewer routine calls, focus on care| R["Reception Staff"]
-    AI -->|Patient summary before they join| C["Clinicians: Nurses and GPs"]
-    AI -->|Early warning, pre-arrival context| E["Emergency Team"]
-    AI -->|Live dashboards, capacity insight| M["Hospital Management"]
-    AI -->|Audit logs, compliance reports| IT["IT and Compliance"]
-
-    P -->|Loyalty and reviews| H["Hospital"]
-    R -->|Lower workload| H
-    C -->|More time for care| H
-    E -->|Better outcomes| H
-    M -->|Lower cost, higher revenue| H
-    IT -->|Lower risk| H
-```
+1. **It works for the hospital, not a marketplace.** It uses the hospital's own patients, clinics,
+   calendar and on-call rota.
+2. **It speaks Egyptian Arabic, including by voice,** with English and Franco-Arabic (Arabic in Latin
+   letters) understood too.
+3. **The hospital side is built in:**
+   - emergency paging with an acknowledgement deadline and a backup chain;
+   - a clinician review queue for urgent cases;
+   - a staff console;
+   - a tamper-evident audit log of every decision and staff action.
 
 ---
 
-## 3. Patient Journey
+## 1. The problem
+
+The problem is **access and coordination**, not medicine.
+
+- **Phone access shapes how patients judge the whole hospital.** A study of 285 US Veterans Health
+  Administration facilities found that slower call answering was linked to patients feeling they could not
+  get urgent appointments in time [1].
+- **Callers give up.** Call-centre abandonment is commonly benchmarked at about 5%, yet it ranges from 5% to
+  over 20% at peak hours across healthcare organisations [2]. One children's hospital reported peaks above
+  30% before redesigning its phone tree [3]. National urgent-care lines see the same pattern under high
+  demand [4].
+- **Every call starts from zero.** The receptionist cannot see why the patient called last time, and the
+  clinician often meets the patient without a summary.
+- **Calls are answered in arrival order.** A caller with chest pain can wait behind a booking change.
+
+We did not find published figures for Egyptian hospital call centres. **The first step of a pilot is to
+measure the hospital's own baseline:**
+- calls per day by hour;
+- time to answer;
+- abandoned calls;
+- the share of calls that are bookings or simple questions.
+
+The business case (section 5) is built from those numbers, not from international averages.
+
+## 2. Who it serves
+
+| Who | What changes for them |
+| --- | --- |
+| Patients | Answered at once, any hour, in their own dialect; not asked the same questions twice; told clearly what happens next and why |
+| Reception / call centre | Bookings and simple questions are handled without them; they get the calls that need a person, with the conversation so far |
+| Clinicians | Urgent cases arrive in a review queue with symptoms, history and the reason for the band; emergencies arrive as a page with a short SBAR summary |
+| Emergency team | Earlier warning when a caller describes red-flag symptoms |
+| Management | Call volumes, waiting times, bookings and page response times on a dashboard |
+| IT and data protection | Consent records, encrypted storage, an audit log that shows if it was altered, and per-user staff accounts with roles |
+
+## 3. What it does today
+
+This is what the prototype does now, and every item is covered by automated tests. The design is in
+[technical-framework.md](technical-framework.md).
 
 ```mermaid
 flowchart LR
-    A["Patient contact: call, chat, app"] --> B{"New or returning?"}
-    B -->|Returning| C["Greeted by name, history loaded (History Agent)"]
-    B -->|New| D["Quick 30-sec registration (Comm Agent)"]
-    C --> E["Understands need in plain language (Comm Agent)"]
-    D --> E
-    E --> F{"Need type?"}
-    F -->|Routine| G["Books slot or answers question (Scheduling Agent)"]
-    F -->|Medical| H["Asks symptom questions (Triage Agent)"]
-    F -->|Emergency| I["Pages clinician in under 30 sec (Escalation Agent)"]
-    H --> J{"Risk level evaluation"}
-    J -->|Low| K["Self-care advice delivered (Triage Agent)"]
-    J -->|Medium| L["Same-day appointment booked (Scheduling Agent)"]
-    J -->|High| I
-    I --> M["Clinician joins with full context (Escalation Agent)"]
-    K --> N["Confirmation and follow-up reminder (Comm Agent)"]
-    G --> N
-    L --> N
-    M --> N
-    N --> O["Satisfied patient and audit log captured"]
+    A["Patient: phone, chat, SMS, Telegram, browser voice"] --> RF{"Emergency warning signs?<br/>(checked on every message)"}
+    RF -->|Yes| E["Call 123 advice + page on-call doctor<br/>(SBAR summary, 30 s to acknowledge, then backup)"]
+    RF -->|No| ID["Find file by phone number<br/>(SMS code to confirm)"]
+    ID --> CO["Consent to use the file"]
+    CO --> HI["Load history: conditions, medicines, allergies"]
+    HI --> Q["Ask about symptoms"]
+    Q --> B{"Urgency band"}
+    B -->|Green| G["Self-care advice + when to come in"]
+    B -->|Yellow| Y["Book within 72 h"]
+    B -->|Orange| O["Book within 24 h<br/>+ clinician review queue (60 min target)"]
+    B -->|Red| E
+    Y --> S["SMS confirmation"]
+    O --> S
+    A -.->|"'I want a person' at any time"| H["Reception call-back queue"]
 ```
 
----
+- **Channels.** Web chat, SMS, phone calls (Twilio), a browser voice page and a Telegram bot share one
+  conversation core, so a new channel is an adapter, not a new product. WhatsApp is the next channel to
+  add (section 7).
+- **Language.** Egyptian Arabic, English and Franco-Arabic. Speech-to-text and text-to-speech can run on
+  the hospital's own server (Whisper, Piper), or through paid services.
+- **Urgency, explained.** The band comes from a fixed scoring formula over the symptoms, their severity
+  and duration, the patient's age, pregnancy and conditions. The patient sees the reason in plain words,
+  and staff see the full calculation. The language model only reads the patient's words; it does not
+  decide the band.
+- **Safety rules that do not depend on the model:**
+  - a list of red-flag phrases in three scripts;
+  - a fever in a baby under 3 months is always red;
+  - an output check that blocks diagnoses and medicine doses;
+  - medicine suggestions that are left out when the record shows an allergy, liver disease or the same
+    medicine already being taken.
+- **People stay in charge.**
+  - Red cases page a doctor.
+  - Orange cases wait in a review queue until a clinician agrees, calls the patient or changes the plan.
+  - A patient can ask for a person at any point.
+- **Data protection built in:**
+  - consent recorded per patient;
+  - withdrawal, export and erasure on request;
+  - AES-256-GCM encryption of stored records;
+  - phone numbers masked in logs;
+  - a hash-chained audit log.
 
-## 4. Data Requirements
+## 4. Market and competitors
 
-### 4.1 Data Types
+| Who | What they do | How PatientAI relates |
+| --- | --- | --- |
+| **Vezeeta** (Egypt and the region) | Marketplace for booking doctors, plus e-pharmacy and home lab tests. The site lists about 15,000 doctors in over 40 specialties [5]; it reported more than 10 million patients in 2022 [6] | Patient-facing and across many providers. PatientAI is the hospital's own door and is connected to its on-call staff. They could work together: a booking made on Vezeeta can land in the same calendar |
+| **Altibbi** (Arabic telehealth) | Arabic medical content, doctor consultations and an AI medical assistant ("AskSina") [7]; a $44M Series B in 2022 [8] | Gives advice and consultations outside the hospital. PatientAI routes the hospital's own patients into the hospital's own services |
+| **Infermedica**, **Ada Health** (Europe) | Symptom assessment and triage engines, sold as an API or an app [9][10] | Strong clinical content, which PatientAI lacks (15 symptoms today). Licensing such content is the long-term option (section 7). Neither is built around Egyptian Arabic or a hospital's paging |
+| **Hyro** and other AI call-centre agents (US) | AI voice and chat agents for health-system call centres, with named US hospital customers [11]; partnered with Infermedica in 2022 for triage [12] | The closest product model. Built for US systems and English first, not Egyptian Arabic or Egyptian rules |
 
-| Category | Examples | Source |
-| :--- | :--- | :--- |
-| **Patient demographics** | Age, sex, language, contact | Hospital registration |
-| **Clinical history** | Diagnoses, meds, allergies, prior visits | EHR / mock dataset |
-| **Current encounter** | Symptoms, vitals, chief complaint | Patient self-report + devices |
-| **Resource data** | Doctor schedules, room status, on-call roster | Hospital admin system |
-| **Interaction logs** | Call transcripts, chat history, agent decisions | System-generated |
-| **Knowledge base** | Triage protocols, drug interactions | Medical guidelines (WHO, NICE) |
+**Where PatientAI fits:** a hospital-side front door for Arabic-speaking patients. It combines
+Egyptian-Arabic voice and text with escalation built in (paging, a review queue, an audit trail). Most
+local options are patient-facing marketplaces or telehealth apps; most hospital-side options are built
+for English-speaking markets.
 
----
+## 5. Costs and benefits
 
-## 5. Ethics, Privacy, and Compliance
+### 5.1 Pricing (proposal)
 
-* **Informed Consent:** Required for AI interaction (verbal at call start, click-through on chat features).
-* **Human-in-the-Loop:** Mandatory for any operational decision mapped above the yellow band tier.
+- **Pilot (90 days): at cost.** The hospital pays only usage, meaning messages, calls and, if used, a
+  hosted language model, and gives staff time for the review queue and the evaluation.
+- **After the pilot:** a monthly fee per hospital site, plus usage passed through at cost:
+  - SMS, WhatsApp messages and phone minutes;
+  - the language model if a hosted one is used.
 
-> ### The 5-level Emergency Severity Index (ESI) Framework:
-> * **Levels 1 & 2 (Red/Orange Bands):** Immediate life threats (e.g., anaphylaxis, severe trauma). System architecture must abort AI interaction, trigger a high-priority WebSocket alert to the charge nurse desk, and provide automatic phone routing.
-> * **Level 3 (Yellow Band):** Requires multiple resources but stable vitals. This is where your AI context-gathering shines, summarizing the information for the clinician before they step in.
-> * **Levels 4 & 5 (Green/Blue Bands):** Non-urgent schedules/refills. Fully automatable by your assistant framework.
+  The fee is set after the pilot, from the measured savings.
 
-* **Explainability:** Show the patient *why* they were routed (e.g., *"Based on your reported chest pain and history, we are routing you to..."*).
-* **Compliance Posture:** Absolute structural alignment with **HIPAA** (US), **GDPR** (EU), and local medical-data sovereignty laws.
-* **Bias Checks:** Continuous internal validation of system risk scoring across age, sex, and language subgroups.
+### 5.2 Running costs (per month)
 
----
+| Item | Depends on | Notes |
+| --- | --- | --- |
+| Server | 1 VM (CPU is enough for chat; local speech-to-text is faster with a GPU) | One process for now (see [status](status.md#known-design-limits)) |
+| Language model | Tokens per conversation × conversations | Gemini Flash in the prototype. A keyword fallback keeps the service running without it |
+| SMS | Messages sent (booking confirmations, login codes) | Egyptian sender-ID rules apply |
+| WhatsApp (when added) | Messages sent, priced per message by Meta, by country and category (since July 2025) [13] | Replies inside the 24-hour customer-service window cost less. Check the current Egypt rates on Meta's rate card |
+| Phone | Minutes on the telephony provider | Only if the phone line is used |
+| Speech | Free if run locally (Whisper, Piper); per character or minute if a paid voice is used | |
 
-## Guardrail Placement
+### 5.3 Benefit model
 
-### 1. The Output Guardrail
-* **Where:** Post-Generation / Pre-Delivery. Positioned directly between the **Triage Agent** and the **User Output Channel**.  
-* **Function:** Holds the generated response in a temporary state buffer. It acts as a synchronous interceptor to ensure the AI never delivers a definitive medical diagnosis (e.g., *"You are having a heart attack"*) and strictly sticks to safe triage protocol language.
+The pilot fills this in from the hospital's own baseline (section 1). No number below is a claim.
 
-### 2. The Input Guardrail
-* **Where:** Post-Transcription / Pre-Routing. At the absolute front door before the payload hits the **Router Agent**.  
-* **Function:** Sanitizes incoming text/audio data to block jailbreak attempts, adversarial prompt injections, or immediate red-band emergencies that must bypass conversational AI entirely.
-
-```mermaid
-flowchart TB
-    P1["Patient calls, chats, or opens app"] --> C1["Answers in under 2 sec"]
-    C1 --> C2["Quick registration if new patient"]
-    C2 --> C3["Understands need in plain language"]
-    
-    C2 -->|If returning patient| H1["Greeted by name, history loaded"]
-    H1 --> C3
-    
-    C3 --> T1["Asks focused symptom questions"]
-    T1 --> T2["Computes risk score and band"]
-    T2 --> T4{"Risk Assessment"}
-    
-    T4 -->|Low Risk| T3["Provides self-care advice"]
-    T4 -->|Medium Risk| S2["Books same-day urgent slot"]
-    T4 -->|High Risk| E1["Pages on-call clinician"]
-    
-    T3 --> S1["Books routine appointment"]
-    C3 --> S1
-    E1 --> E2["Clinician joins with full context"]
-    
-    T3 --> C4["Sends confirmation and reminder"]
-    S1 --> C4
-    S2 --> C4
-    E2 --> C4
-    
-    C4 --> P2["Receives confirmation and reminder"]
-    P2 --> P3["Outcome: satisfied, issue resolved"]
+```
+staff time saved / month   = conversations handled without staff × minutes per call × staff cost per minute
+visits recovered / month   = (abandoned calls before − abandoned calls after) × share that would have booked
+                             × average revenue per visit
+net benefit / month        = staff time saved + visits recovered − running costs − fee
 ```
 
----
+The hospital also gets benefits that are harder to price:
+- emergencies flagged sooner;
+- the clinician has a summary before the call;
+- an audit trail for complaints and reviews.
 
-## Technical System Architecture
+The pilot reports these as measures (section 8), not money.
 
-```mermaid
-flowchart TB
-    subgraph PAT["Patients"]
-        P1["Patient Voice"]
-        P2["Patient Chat and Web"]
-    end
+## 6. Regulation, ethics and positioning
 
-    subgraph CLIN["Clinicians"]
-        D1["On-call Clinician"]
-        D2["GP and Specialist"]
-    end
+- **Personal data (Law 151 of 2020).** Health data is *sensitive* personal data. The law's executive
+  regulations were issued in late 2025 [14]. They require a licence or permit from the Personal Data
+  Protection Centre (PDPC) to process such data, and a separate licence to transfer it abroad [14]. The
+  prototype's language model and SMS provider are outside Egypt. Therefore:
+  - **no real patient data is used** until the hospital's DPO has the licences;
+  - the data protection impact assessment ([dpia.md](dpia.md)) and the
+    [DPO handover](review/dpo-handover.md) list what is needed;
+  - a hosted model in Egypt, or a local one, would remove the cross-border transfer.
+- **Medical-device rules.** The Egyptian Drug Authority's draft medical device guidelines include
+  *software* in the definition of a medical device [15]. Software that assesses symptoms to decide care is
+  likely to be regulated. Until there is a clinical validation study and a regulatory opinion, PatientAI is
+  presented as **access and routing**: booking, directing to the right clinic, and a safety net that tells
+  people with emergency signs to call 123 and alerts a doctor. It does not diagnose, prescribe or give doses.
+- **No overclaiming.**
+  - The design follows common privacy principles (consent, minimisation, encryption, audit), but PatientAI
+    does **not** claim HIPAA or GDPR compliance.
+  - The triage evaluation so far tests the scoring formula on 52 cases written by the developer. That
+    cannot show the under-triage target ([evaluation report](evaluation-report.md)).
+- **Human oversight.**
+  - Every red result pages a doctor.
+  - Every orange result goes to a clinician review queue.
+  - Every staff action is logged under the staff member's own account.
+- **Fairness.** Results should be checked across age, sex, dialect and channel once real conversations
+  exist. That check is planned, not done.
 
-    GW["Intake Gateway: ASR and Channel Router"]
+## 7. Roadmap
 
-    subgraph ORCH["Orchestration Layer"]
-        ORC["Orchestrator: Planner and ReAct Loop"]
-        ST[("Session State Memory")]
-        POL["Policy Guardrails: Refusals and Red Flags"]
-    end
+1. **WhatsApp channel.** Most Egyptian patients and clinics already use WhatsApp. It is added as another
+   adapter on the conversation core. Telegram stays as a free demo channel.
+2. **Clinical content.**
+   - A clinician signs off the knowledge base, red flags and rules (the [review kit](review/clinical-review.md) is ready).
+   - The 15-symptom knowledge base is replaced or extended with a licensed protocol set.
+   - Yes/no questions are used instead of pain scores where possible.
+3. **Hospital systems.** The calendar and pager already sit behind interfaces, so connecting the
+   hospital's appointment system (HIS) and paging system does not change the agents.
+4. **Scale-out.** Pages, locks and rate limits move to a shared store, so more than one server process can
+   run.
+5. **Egyptian voice.** The free offline Arabic voice is Jordanian. Use an Egyptian voice (edge-tts
+   `ar-EG`, or a paid voice) for patients.
 
-    subgraph AGENTS["Specialist Agents"]
-        A1["Triage Agent: Risk Score 0-1"]
-        A2["History Agent: Patient Memory"]
-        A3["Scheduling Agent: Slots and Resources"]
-        A4["Communication Agent: Voice, SMS, Email"]
-        A5["Escalation Agent: Clinician Paging"]
-    end
+## 8. The 90-day pilot
 
-    subgraph RAG["RAG Layer: Retrieval-Augmented Generation"]
-        EMB["Embedder: bge / OpenAI / Cohere"]
-        VKB[("Vector Store KB: Protocols, guidelines, red-flags")]
-        VPH[("Vector Store Patient: Episodic memory, prior visits")]
-        VFAQ[("Vector Store FAQ: Hospital policies")]
-        RER["Reranker: cross-encoder"]
-    end
+| Weeks | What happens | Gate to continue |
+| --- | --- | --- |
+| 1–3 | Baseline: measure the hospital's calls (volume, answer time, abandonment, reasons). Clinician review of the content. DPO review | Content signed off; licence route agreed |
+| 4–7 | Shadow mode on synthetic and staff-written conversations; staff use the console; red-team by someone other than the builder | No missed red flag; staff can run it without help |
+| 8–13 | Limited live use **only if** the PDPC licence is in place; otherwise an extended synthetic run with hospital staff playing patients | See measures below |
 
-    subgraph DATA["Structured Data"]
-        PDB[("Patient DB: Profiles, history")]
-        CAL[("Resource Calendar: Doctors, rooms, ER")]
-        LOG[("Audit and Metrics Log")]
-    end
+**Measures:**
+- time to answer;
+- abandoned contacts;
+- share of contacts handled without staff;
+- bookings made;
+- time for a page to be acknowledged;
+- time for an orange case to be reviewed;
+- under-triage found by clinician review of a sample;
+- patient satisfaction.
 
-    subgraph EXT["External Services"]
-        TEL["Telephony: Twilio / Vonage"]
-        SMS["SMS and Email Gateway"]
-        PAG["Pager and Alert System"]
-    end
+## Sources
 
-    P1 --> GW
-    P2 --> GW
-    GW --> ORC
-    ORC <--> ST
-    ORC --> POL
+1. *Call center performance affects patient perceptions of access and satisfaction.* Am J Manag Care, 2019. https://www.ajmc.com/view/call-center-performance-affects-patient-perceptions-of-access-and-satisfaction
+2. JMIR Medical Informatics, 2026: a study on predicting call abandonment from routine call-centre data. https://medinform.jmir.org/2026/1/e88441/PDF
+3. Children's Hospital Association. *Don't overlook your hospital's phone system*, 2021. https://childrenshospitals.org/news/childrens-hospitals-today/2021/02/dont-overlook-your-hospitals-phone-system
+4. Scottish Government. *Redesign of urgent care: evaluation, main report.* https://gov.scot/publications/main-report-redesign-urgent-care-evaluation/pages/5
+5. Vezeeta, about page. https://www.vezeeta.com/en/generic/aboutus
+6. The National. *Egyptian healthcare platform Vezeeta raises new funding to fuel expansion*, 11 Oct 2022. https://www.thenationalnews.com/business/start-ups/2022/10/11/egyptian-healthcare-platform-vezeeta-raises-new-funding-to-fuel-expansion
+7. Altibbi, site description. https://altibbi.com/llms.txt
+8. Pharmaphorum. *Digital health firm Altibbi raises $44m in round backed by Hikma*, 2022. https://pharmaphorum.com/news/digital-health-firm-altibbi-raises-44m-in-round-backed-by-hikma
+9. Infermedica. https://infermedica.com
+10. Ada Health. https://en.wikipedia.org/wiki/Ada_Health
+11. CB Insights. *Hyro customers.* https://www.cbinsights.com/company/hyro-ai/customers
+12. Infermedica. *Infermedica partners with conversational AI company Hyro to support patient triage*, 2022. https://infermedica.com/blog/articles/infermedica-partners-with-conversational-ai-company-hyro-to-support-patient-triage
+13. Meta. *Pricing on the WhatsApp Business Platform.* https://developers.facebook.com/docs/whatsapp/pricing
+14. Chambers and Partners. *A first look at Egypt's personal data protection executive regulations.* https://chambers.com/articles/a-first-look-at-egypt-s-personal-data-protection-executive-regulations
+15. Egyptian Drug Authority. *Medical device guidelines, draft for public consultation.* https://www.edaegypt.gov.eg/media/sx5lzoyu/medical-device-guidelines-draft-for-public-c.pdf
 
-    ORC --> A1
-    ORC --> A2
-    ORC --> A3
-    ORC --> A4
-    ORC --> A5
-
-    %% RAG wiring
-    A1 --> EMB
-    EMB --> VKB
-    VKB --> RER
-    RER --> A1
-
-    A2 --> EMB
-    EMB --> VPH
-    VPH --> RER
-    RER --> A2
-
-    A4 --> EMB
-    EMB --> VFAQ
-    VFAQ --> RER
-    RER --> A4
-
-    A2 <--> PDB
-    A3 <--> CAL
-    A4 --> TEL
-    A4 --> SMS
-    A5 --> PAG
-
-    A5 --> D1
-    A3 --> D2
-    A4 --> P1
-    A4 --> P2
-
-    ORC --> LOG
-    A1 --> LOG
-    A2 --> LOG
-    A3 --> LOG
-    A4 --> LOG
-    A5 --> LOG
-    EMB --> LOG
-    RER --> LOG
-```
+Sources were checked in December 2026. Company figures come from the companies or the press and were not
+verified independently.

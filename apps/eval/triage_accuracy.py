@@ -53,6 +53,35 @@ class Report:
     def under_triage_rate(self) -> float:
         return len(self.under_triaged) / self.n if self.n else 0.0
 
+    @property
+    def under_triage_upper_95(self) -> float:
+        """The highest under-triage rate these results still allow, at 95% confidence."""
+        return upper_bound_95(len(self.under_triaged), self.n)
+
+
+def upper_bound_95(k: int, n: int) -> float:
+    """One-sided 95% upper confidence bound for a rate seen ``k`` times in ``n`` cases (exact
+    binomial, Clopper-Pearson). With k = 0 this is 1 - 0.05^(1/n), close to the "rule of three"
+    3/n: 0 misses in 52 cases still allows a true rate of up to 5.6%. Showing a rate under 1%
+    with no misses needs about 300 cases."""
+    if n <= 0:
+        return 1.0
+    if k >= n:
+        return 1.0
+
+    def cdf(p: float) -> float:            # P(X <= k) for X ~ Binomial(n, p)
+        term, total = (1 - p) ** n, 0.0
+        for i in range(k + 1):
+            total += term
+            term *= (n - i) / (i + 1) * p / (1 - p)
+        return total
+
+    lo, hi = k / n, 1.0
+    for _ in range(60):                    # bisection: the p where P(X <= k) falls to 5%
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if cdf(mid) > 0.05 else (lo, mid)
+    return hi
+
 
 def load_gold(path: Path = DEFAULT_GOLD_PATH) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))["cases"]

@@ -199,6 +199,8 @@ Off unless `TELEGRAM_BOT_TOKEN` is set. Two ways to receive messages:
 
 Telegram sends the secret back in `X-Telegram-Bot-Api-Secret-Token`; a missing or wrong value returns **403**.
 **404** when the bot or webhook mode is not configured, **400** for a body that is not JSON, **413** above 1 MB.
+An accepted update is answered at once and handled just after the reply is sent, so a slow speech-to-text step
+on a voice note does not make Telegram resend the update.
 Once accepted the answer is always 200 (failures are logged and the patient is told), so Telegram does not resend;
 an update that does arrive twice is handled once.
 

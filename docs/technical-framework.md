@@ -826,6 +826,14 @@ The `risk_score` and `band` are then computed by `score_risk` / `map_score_to_ba
 | SMS         | Twilio test creds                   | Twilio production                  |
 | Pager       | Mock (logs page to DB)              | Real pager / on-call system        |
 
+The calendar and the pager sit behind two interfaces in `apps/agents/shared/backends.py`:
+`CalendarBackend` (`find_slots`, `hold`, `release`, `book_slot`, `cancel_slot`, `active_appointment`)
+and `PagerBackend` (`create`, `send`, `acknowledge`, `wait_for_ack`, `get`, `list`). The agents and the
+staff routes use only these. `MockCalendar` and `MockPager` are the built-in implementations. A hospital
+system is plugged in by writing a class with the same methods and passing it to
+`apps.api.deps.build_services(calendar=..., pager=...)`; `tests/unit/test_backends.py` checks the contract,
+and runs the Scheduling agent on a second, independent calendar.
+
 ### 8.2 API Style
 - All inter-service calls: REST + JSON (simple, debuggable).
 - All agent-to-orchestrator calls: in-process function calls (no network hop).
@@ -1066,7 +1074,10 @@ Twilio calls can now use the free engines too (`VOICE_TTS=piper` or `edge`).
 
 ### Browser voice page
 
-`GET /voice-web` serves one HTML file (`apps/web/voice.html`, no framework or build step, works offline).
+`GET /voice-web` serves one static page (`apps/web/voice.html` with `voice.js` and `voice.css`; no framework
+or build step, works offline). Like the staff console, it is sent with a strict Content-Security-Policy:
+no inline script or style, media only from this server, no framing, and the microphone allowed for this
+origin only.
 `apps/channels/web_voice.py` handles a turn:
 
 1. The browser records with `MediaRecorder` (webm/Opus; mp4 on Safari) while the button is held, then posts it.

@@ -57,7 +57,7 @@ on a CPU; no paid service is used. Recorded with Chromium playing a recording as
 
 | Doc | Purpose |
 | --- | --- |
-| [docs/business-proposal.md](docs/business-proposal.md) | Problem, solution, patient journey, ethics |
+| [docs/business-proposal.md](docs/business-proposal.md) | Problem, positioning, competitors, costs and benefits, regulation, pilot plan |
 | [docs/technical-framework.md](docs/technical-framework.md) | Architecture, agent contracts, RAG, data, testing, phases |
 | [docs/dpia.md](docs/dpia.md) | Data protection impact assessment (Law 151/2020) |
 | [docs/status.md](docs/status.md) | Build history and everything not yet verified, with how to check it |
@@ -152,6 +152,12 @@ then run `python scripts/telegram_bot.py set-webhook`.
 - Gemini, Twilio and the live Telegram servers have **not been run with real accounts**. Every integration is
   tested with fakes, and the free engines (Whisper, Piper) were run for real.
 - Speech has been tested with **synthesized voices only**, not with real speakers and microphones.
+- **The triage results test the scoring formula only.** The gold cases come with symptoms already extracted,
+  so the language step is not measured. 0 under-triage in 52 cases still allows up to 5.6%, so the < 1% target
+  is not shown yet ([evaluation report](docs/evaluation-report.md)).
+- **Run one server process.** Open emergency pages, rate limits, slot holds, conversation locks and Telegram
+  duplicate tracking live in that process's memory, and open pages are lost on a restart. Do not start more
+  than one worker until these move to a shared store.
 
 The full list, with how to check each item, and the build history are in [docs/status.md](docs/status.md).
 

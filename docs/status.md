@@ -18,11 +18,24 @@ against real services or by the people who must check it. The README keeps a sho
 | Portfolio 2. Browser voice page | Done: `GET /voice-web`, hold-to-talk (or tap, or keyboard) in Arabic (RTL) and English, Whisper speech-to-text and Piper text-to-speech on a CPU, re-asks on silence or unclear speech (red flags are acted on anyway), typing fallback, the browser's own voice if synthesis fails, live triage band, booking and page cards, per-step timings, demo SMS inbox. Checked in Chromium with a real recording as the microphone, desktop and phone layouts |
 | Portfolio 3. Telegram bot | Done: `apps/channels/telegram.py` on the shared conversation core (one session per chat, `/new` to start over), long polling (`scripts/telegram_bot.py`, no public URL) or a webhook checked with a secret header, voice notes through Whisper with a spoken reply (OGG/Opus), one-tap phone sharing that Telegram vouches for, buttons for consent and slots, private chats only, per-chat rate limit, duplicate updates ignored, the bot token kept out of logs and errors |
 | Portfolio: staff console | Done: `GET /staff`, role-aware tabs (emergency pages with acknowledge, session traces, patient rights, staff, SMS outbox, audit log with chain check), strict CSP, token only in the tab's `sessionStorage`. Checked in Chromium as clinician, reception and admin, desktop and phone |
-| After the repo review | Clinical fixes from a code + clinician + market review: a baby under 3 months with fever is now red (it was orange); 9 more red flags (meningitis signs, sudden worst headache, head injury with vomiting or confusion, pregnancy bleeding or reduced baby movements, floppy or not-feeding baby, black stools, confused diabetic, serious burns and electric shock), some as phrase combinations; medicine suggestions checked against allergies, liver disease and current medicines; the clinician review queue that `requires_clinician_review` was always meant to feed |
+| After the repo review | Clinical fixes from a code + clinician + market review: a baby under 3 months with fever is now red (it was orange); 9 more red flags (meningitis signs, sudden worst headache, head injury with vomiting or confusion, pregnancy bleeding or reduced baby movements, floppy or not-feeding baby, black stools, confused diabetic, serious burns and electric shock), some as phrase combinations; medicine suggestions checked against allergies, liver disease and current medicines; the clinician review queue that `requires_clinician_review` was always meant to feed. Then: calendar and pager interfaces (`apps/agents/shared/backends.py`) so a hospital system can replace the mocks; Telegram webhook answers before transcribing; strict CSP on the voice page; the evaluation report states that it tests the scoring formula only and gives a 95% upper bound for under-triage; "one process" limit documented; business proposal rewritten |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
 > Still **not done**: clinician sign-off, a manual red team, and the PDPC licence and cross-border
 > authorisation needed before any real patient data. See "Not yet verified" below.
+
+## Known design limits
+
+These are choices or gaps in the design, not checks that are still to run.
+
+| Limit | Effect | Way forward |
+| --- | --- | --- |
+| One server process | Pages, rate limits, slot holds, session locks and Telegram duplicate tracking live in memory. Open pages are lost on a restart | Move them to Redis or Postgres before running more than one worker ([runbook](runbook.md) §1) |
+| Triage evaluation covers the scoring formula only | The gold cases come with symptoms extracted; 13 cases per band, one author; 0/52 under-triage allows up to 5.6% | An independent set of about 300 cases written from real call wording, run through the LLM extractor |
+| Self-reported severity drives the score | A symptom rated 8/10 or more is at least orange. Patients rate pain inconsistently, and there are no vital signs | Yes/no discriminator questions per symptom, as remote triage pathways use |
+| 15 symptoms in the knowledge base | Anything else gets the cautious "unclear" default (urgent booking plus clinician review) | License an established protocol set instead of extending a home-made one |
+| Piper's Arabic voice is Jordanian | The free offline voice does not sound Egyptian | edge-tts (`ar-EG` voices) or ElevenLabs, both supported |
+| No WhatsApp channel | WhatsApp is the main messaging app in Egypt; Telegram is a demo channel | A WhatsApp Business Platform adapter on the same conversation core |
 
 ## Not yet verified (NOT RUN)
 
