@@ -99,12 +99,28 @@ guardrails behave the same everywhere. `GET /channels` lists what this server ha
 | Web chat (`POST /chat`) | Done | Free |
 | Twilio SMS and phone calls | Done (needs a Twilio account) | Paid |
 | Browser voice page (`GET /voice-web`) | Done | Free |
-| Telegram bot | Planned (Phase 3) | Free |
+| Telegram bot (text and voice notes) | Done (needs a free bot token) | Free |
 
 Speech engines (`apps/channels/speech.py`): **Whisper** (free, offline) for speech-to-text; for
 text-to-speech **Piper** (free, offline; its only Arabic voice is Jordanian), **edge-tts** (free,
 online, Egyptian-Arabic voices; an unofficial endpoint, so for demos only) and **ElevenLabs** (paid).
 Install the free ones with `pip install '.[voice-local]'`.
+
+### Telegram bot
+
+Patients can message the bot or send voice notes, in Egyptian Arabic or English. It runs on your laptop with no
+public URL:
+
+1. In Telegram, talk to **@BotFather**, send `/newbot`, and copy the token it gives you.
+2. Put it in `.env` as `TELEGRAM_BOT_TOKEN=...` (keep it secret: anyone with it controls the bot).
+3. Run `python scripts/telegram_bot.py` and message your bot. `/new` starts over.
+
+The bot asks for the phone number with a **Share my phone number** button. Telegram vouches for a number
+shared from the patient's own account, so no SMS code is needed; a typed number gets the SMS code as in chat
+(with `DEMO_SHOW_SMS=true` and no Twilio, the bot shows the demo SMS in the chat). Voice notes are transcribed
+by Whisper, and the bot also answers them with a voice note (Piper). Consent and slot choices have buttons.
+Private chats only. For a server, use webhook mode instead: set `PUBLIC_BASE_URL` and `TELEGRAM_WEBHOOK_SECRET`,
+then run `python scripts/telegram_bot.py set-webhook`.
 
 ### Real phone calls (Twilio)
 
@@ -126,6 +142,7 @@ Install the free ones with `pip install '.[voice-local]'`.
 | After Phase 5 | Prometheus run against the live API; patient data rights (withdraw consent in conversation, export, erasure); per-user staff accounts with roles; **encrypted persistent storage** (`DATABASE_URL`: Postgres, AES-256-GCM per row, key rotation, conversations and bookings survive restarts; tested on Postgres 16) |
 | Portfolio 1. Channel layer | Done: every channel goes through one conversation core (`apps/channels/conversations.py`); outbound messages behind one `MessageSender` interface; speech engines in one registry, with **free** engines added (Piper offline TTS, edge-tts with Egyptian-Arabic voices) next to Whisper and ElevenLabs; `GET /channels` shows what is switched on. Twilio is now one adapter among others |
 | Portfolio 2. Browser voice page | Done: `GET /voice-web`, hold-to-talk (or tap, or keyboard) in Arabic (RTL) and English, Whisper speech-to-text and Piper text-to-speech on a CPU, re-asks on silence or unclear speech (red flags are acted on anyway), typing fallback, the browser's own voice if synthesis fails, live triage band, booking and page cards, per-step timings, demo SMS inbox. Checked in Chromium with a real recording as the microphone, desktop and phone layouts |
+| Portfolio 3. Telegram bot | Done: `apps/channels/telegram.py` on the shared conversation core (one session per chat, `/new` to start over), long polling (`scripts/telegram_bot.py`, no public URL) or a webhook checked with a secret header, voice notes through Whisper with a spoken reply (OGG/Opus), one-tap phone sharing that Telegram vouches for, buttons for consent and slots, private chats only, per-chat rate limit, duplicate updates ignored, the bot token kept out of logs and errors |
 | Portfolio: staff console | Done: `GET /staff`, role-aware tabs (emergency pages with acknowledge, session traces, patient rights, staff, SMS outbox, audit log with chain check), strict CSP, token only in the tab's `sessionStorage`. Checked in Chromium as clinician, reception and admin, desktop and phone |
 
 > The knowledge base, red-flag phrases and gold cases are **illustrative** and must be reviewed by a clinician.
@@ -146,6 +163,7 @@ and the action plan in [docs/dpia.md](docs/dpia.md).
 | Load with the real LLM | The load test simulates the LLM with a 1 s delay | `pip install '.[load]'`, then run Locust (`scripts/locustfile.py`) against a server with the key |
 | Postgres in Docker (`--profile postgres`) | No Docker daemon here. The storage itself **was run** on a local Postgres 16 server: the test suite with `PATIENTAI_TEST_DATABASE_URL`, plus a manual stop and restart of the API in the middle of a conversation | `docker compose --profile postgres up -d --build`, chat, `docker compose restart api`, continue the chat |
 | Grafana UI | Grafana download is blocked here. **Prometheus itself was run** (2026-12-10, Prometheus 3.5.0 binary against the live API): the target was up; `promtool` passed the config and rules; all 15 dashboard queries ran without error; all 5 alert rules were healthy; `PageUnacknowledged` fired after 13 unanswered pages; `LLMDegradedMode` went to pending in keyword mode | `docker compose --profile observability up`, run `python scripts/check_observability.py`, open Grafana on :3000 and check that the panels render |
+| Telegram bot with the real Telegram servers | No bot token in the cloud development environment (its secret store only adds keys to request headers; Telegram puts the token in the URL). **Run against a local stand-in for the Bot API** (2026-12-13): the real `scripts/telegram_bot.py` polled it; an Arabic voice note made with Piper was heard by Whisper with one small word error, the bot replied in text and with a voice note, a shared contact opened Ahmed's file without an SMS code, and an emergency voice note from a second chat paged the on-call chain | Follow "Telegram bot" above with your own token; send text, a voice note, share your number, try `/new` |
 | Real phone calls | Needs a Twilio account and number | Follow "Real phone calls (Twilio)" above and call the number |
 | Twilio recognition of Egyptian Arabic (`ar-EG`) | Needs real calls | Call with typical phrases; check `SpeechResult` / `Confidence` in the Twilio call log; tune `VOICE_MIN_CONFIDENCE` |
 | Arabic `<Say>` voice `Google.ar-XA-Wavenet-B` | Voice names vary by Twilio account | Twilio console → Voice → Text-to-speech; change `VOICE_NAME_AR` if needed |

@@ -30,6 +30,7 @@ from apps.channels.speech import (
     make_synthesizer,
     make_transcriber,
 )
+from apps.channels.telegram import TelegramApi, TelegramChannel
 from apps.channels.twilio_sms import SmsChannel
 from apps.channels.twilio_voice import VoiceChannel
 from apps.channels.web_voice import WebVoiceChannel
@@ -147,3 +148,23 @@ def get_web_voice(conversations: Conversations = Depends(get_conversations)) -> 
     outbox = s.message_sender if settings.demo_show_sms and isinstance(s.message_sender, OutboxSender) else None
     return WebVoiceChannel(conversations, s.web_transcriber, s.web_synthesizer, s.audio_cache,
                            conversations.orchestrator.detector, settings.voice_min_confidence, demo_outbox=outbox)
+
+
+@lru_cache(maxsize=1)
+def get_telegram_channel() -> TelegramChannel | None:
+    """The Telegram bot, or None when TELEGRAM_BOT_TOKEN is empty. One instance: it remembers
+    which updates it has handled and how fast each chat writes."""
+    settings = get_settings()
+    if not settings.telegram_bot_token:
+        return None
+    s = get_services()
+    transcriber = (s.web_transcriber if settings.telegram_asr == settings.web_voice_asr
+                   else make_transcriber(settings.telegram_asr))     # share one Whisper model
+    synthesizer = (s.web_synthesizer if settings.telegram_tts == settings.web_voice_tts
+                   else make_synthesizer(settings.telegram_tts))
+    outbox = s.message_sender if settings.demo_show_sms and isinstance(s.message_sender, OutboxSender) else None
+    return TelegramChannel(s.conversations, TelegramApi(settings.telegram_bot_token, base_url=settings.telegram_api_base),
+                           detector=s.orchestrator.detector, transcriber=transcriber, synthesizer=synthesizer,
+                           min_confidence=settings.voice_min_confidence, demo_outbox=outbox,
+                           max_voice_bytes=settings.web_voice_max_bytes,
+                           messages_per_minute=settings.telegram_messages_per_minute)

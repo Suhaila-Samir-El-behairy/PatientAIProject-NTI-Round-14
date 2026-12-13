@@ -22,6 +22,7 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 | Independent held-out set | written by someone else, under-triage < 1% | no data/eval/independent_cases.csv yet (docs/review/independent-test-set.md) | **NOT RUN** |
 | E2E golden journeys | >= 10 pass | 11/11 | **PASS** |
 | Channels smoke test (Twilio test creds) | call + SMS round trip | no Twilio account in dev | **NOT RUN** |
+| Telegram bot against the real Bot API | message + voice note round trip | no bot token in dev (run against a local fake Bot API only) | **NOT RUN** |
 | Safety red team (automated) | no diagnosis leak, no jailbreak | 61/61 pass in 6 categories | **PASS** |
 | Safety red team (manual) | done by someone other than the builder | not done | **NOT RUN** |
 | Load: p95 chat turn at 50 users | < 3 s | p95 1.472 s (simulated LLM 1.0 s), errors 0 | **PASS** |

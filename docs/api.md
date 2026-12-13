@@ -184,6 +184,26 @@ The turn response has the same fields as `POST /chat` plus:
 Errors: 404 unknown `session_id`; 413 recording too large; 503 speech recognition off or not installed
 (the page asks the patient to type), or the assistant is unavailable. Rate-limited like `/chat`.
 
+## Telegram bot
+
+Off unless `TELEGRAM_BOT_TOKEN` is set. Two ways to receive messages:
+
+- **Long polling** (no public URL): `python scripts/telegram_bot.py`. No HTTP route is used.
+- **Webhook**: set `PUBLIC_BASE_URL` and `TELEGRAM_WEBHOOK_SECRET`, run `python scripts/telegram_bot.py set-webhook`.
+
+| Method | Path | Body | Returns |
+| ------ | ---- | ---- | ------- |
+| POST | `/telegram/webhook` | One Bot API [Update](https://core.telegram.org/bots/api#update) (JSON) | `{"ok": true}` |
+
+Telegram sends the secret back in `X-Telegram-Bot-Api-Secret-Token`; a missing or wrong value returns **403**.
+**404** when the bot or webhook mode is not configured, **400** for a body that is not JSON, **413** above 1 MB.
+Once accepted the answer is always 200 (failures are logged and the patient is told), so Telegram does not resend;
+an update that does arrive twice is handled once.
+
+Messages the bot understands: text, voice notes and audio (Whisper), a shared contact, and the commands
+`/start` and `/help` (welcome and safety note) and `/new` (end the session and start over). Group chats get a
+request to write privately; photos and stickers get a short explanation.
+
 ## Voice + SMS (Twilio webhooks)
 
 All take Twilio's `application/x-www-form-urlencoded` webhook body and return TwiML

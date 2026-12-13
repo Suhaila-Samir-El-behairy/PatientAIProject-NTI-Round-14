@@ -105,6 +105,10 @@ class Conversations:
                 state = self.new_state(sid, channel, phone=phone, phone_verified=phone_verified,
                                        language=language, first_text=text)
                 self.store.set_alias(key, sid)
+            elif phone and phone_verified and not state.patient.patient_id:
+                # The channel vouches for a number mid-session (a Telegram contact shared from the
+                # sender's own account): it replaces a typed one and its pending SMS code.
+                state.patient.phone, state.patient.phone_verified, state.otp = phone, True, None
             return await self._run(state, text, started)
 
     async def _run(self, state: SessionState, text: str, started: bool) -> Turn:

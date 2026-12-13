@@ -909,7 +909,7 @@ PatientAI/
 │   │       └── prompts.py
 │   ├── rag/                      # embedder, indexer, retriever, reranker, episodes (patient memory)
 │   ├── channels/                 # conversations.py (shared core), messaging.py, speech.py, registry.py,
-│   │                             # twilio_voice.py, twilio_sms.py
+│   │                             # twilio_voice.py, twilio_sms.py, web_voice.py, telegram.py
 │   ├── observability/            # metrics.py (Prometheus), logging.py (redacted JSON), traces.py
 │   └── eval/                     # report.py, triage_accuracy.py, rag_eval.py, ragas_eval.py
 ├── data/
@@ -1041,7 +1041,7 @@ The project now runs as a personal portfolio project, so every channel must also
 
 | Module | Role |
 | --- | --- |
-| `conversations.py` | The shared core. `by_session` (the client holds the session id: web chat, the coming browser voice page) and `by_address` (the channel knows the sender: SMS number, Telegram chat id; one open session per sender, a new one after it ends). It locks the session, runs `Orchestrator.handle()` and saves. A failed turn is not saved. `Turn.summary()` is the client-facing result. |
+| `conversations.py` | The shared core. `by_session` (the client holds the session id: web chat, the browser voice page) and `by_address` (the channel knows the sender: SMS number, Telegram chat id; one open session per sender, a new one after it ends). It locks the session, runs `Orchestrator.handle()` and saves. A failed turn is not saved. `Turn.summary()` is the client-facing result. |
 | `messaging.py` | `MessageSender` interface for outbound text (booking confirmations, one-time codes), `OutboxSender`, SMS segment counting, E.164. |
 | `speech.py` | `Transcriber` / `Synthesizer` interfaces and registries. Synthesizers return `Audio(data, media_type)`, so WAV (Piper) and MP3 (edge-tts, ElevenLabs) are both served correctly. |
 | `registry.py` | Picks providers from the settings; `describe()` backs `GET /channels` (no credentials, numbers or URLs). |
@@ -1067,6 +1067,31 @@ Models: Whisper `small` by default (CPU), Piper voices `ar_JO-kareem-medium` and
 on first use (`PIPER_AUTO_DOWNLOAD`). Piper has no Egyptian voice; edge-tts has (`ar-EG-SalmaNeural`) but needs
 internet and is an unofficial endpoint. Measured on this project's CPU-only dev machine: speech-to-text 1.8–3.6 s
 (the first call includes loading the model), agents under 0.1 s in keyword mode, speech 0.2–2 s.
+
+### Telegram bot
+
+`apps/channels/telegram.py` turns Bot API updates into turns of the shared core, `Conversations.by_address(
+"telegram", chat_id, text)`: one open session per chat, as for an SMS number.
+
+- **Transport.** Long polling (`scripts/telegram_bot.py`, `getUpdates`) for a laptop, or a webhook
+  (`POST /telegram/webhook`, checked against the secret Telegram echoes in a header). Both call
+  `TelegramChannel.handle_update()`, which never raises: a failure is logged and the patient is told to retry
+  or call 123. Update ids are remembered, so a resent update runs once.
+- **Identity.** When the orchestrator asks for the phone number the bot shows a *Share my phone number* button.
+  A contact whose `user_id` is the sender's own id is vouched for by Telegram, so `by_address` marks it verified
+  (also in the middle of a session, replacing a typed number and its pending SMS code). A typed number, or
+  someone else's contact, goes through the SMS code as in chat.
+- **Voice notes.** Downloaded (`getFile`), transcribed by Whisper; silence or low confidence asks again unless
+  a red-flag phrase was heard, the same rule as calls and the voice page. The bot shows what it heard, answers
+  in text, and adds a spoken reply: Piper's WAV is converted to OGG/Opus with PyAV, the format `sendVoice` needs.
+  Text messages get text only.
+- **Safety and abuse.** Private chats only; a per-chat limit (`TELEGRAM_MESSAGES_PER_MINUTE`, one warning, then
+  silence); buttons only for questions that have fixed answers (consent, slot number), typing always works.
+- **The token.** It is part of every Bot API URL, so it must never reach a log or an error. `TelegramApi` raises
+  errors without the URL, the script silences httpx's request log, and the log formatter masks anything shaped
+  like a bot token.
+
+Telegram is another processor outside Egypt (see the DPIA).
 
 ### Staff console
 

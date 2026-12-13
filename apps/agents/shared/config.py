@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     # Demo only: show the page the SMS "sent" to this conversation's number (codes, confirmations).
     # Ignored unless SMS goes to the in-memory outbox, i.e. never with a real SMS provider.
     demo_show_sms: bool = False
+    # Telegram bot (apps/channels/telegram.py). Empty token = off. Run scripts/telegram_bot.py.
+    telegram_bot_token: str = ""           # from @BotFather; secret (it is part of every Bot API URL)
+    telegram_webhook_secret: str = ""      # webhook mode: random string Telegram sends back in a header
+    telegram_api_base: str = "https://api.telegram.org"   # or your own Bot API server
+    telegram_asr: str = "whisper"          # voice notes: "whisper" | "none" (text only)
+    telegram_tts: str = "piper"            # spoken reply to a voice note: "piper" | "edge" | "elevenlabs" | "none"
+    telegram_messages_per_minute: int = 20 # per chat
     oncall_bridge_number: str = ""         # E.164; if set, emergency calls are bridged to it
 
     # Phase 5: hardening

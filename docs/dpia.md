@@ -59,6 +59,7 @@ Patients and their companions who contact the hospital by web chat, phone or SMS
 | Hospital clinicians, reception | SBAR summary, appointment | Hospital | Controller's staff |
 | Google (Gemini API) | Conversation text for symptom extraction | Outside Egypt | Processor, **cross-border transfer** |
 | Twilio | Phone number, call audio and speech text, SMS content | Outside Egypt | Processor, **cross-border transfer** |
+| Telegram (optional channel) | Chat id, messages and voice notes, phone number if shared | Outside Egypt | Independent controller of its own platform data; cross-border transfer |
 | ElevenLabs (optional) | Text of replies to be spoken | Outside Egypt | Processor, cross-border transfer |
 | Hosting provider | All of the above at rest: encrypted rows in Postgres; the key is held separately | Should be in Egypt | Processor |
 
@@ -107,7 +108,7 @@ Likelihood and severity are rated Low, Medium or High. The residual rating is th
 | Patient rights endpoints (export, erase, withdraw consent by voice or chat) | Dev team | **Done** (staff endpoints and in-conversation withdrawal; patient self-service export and hard-delete schedule remain) |
 | Encrypted persistent storage (Postgres + pgvector, column encryption) instead of memory | Dev team | **Done** for patients, sessions, appointments and audit log (Postgres; AES-256-GCM per row; key rotation). Pages remain in memory, and episode search stays in an in-memory index rebuilt at start (pgvector not used) |
 | Key custody: who holds the second copy of the encryption key, and rotation schedule | DPO / IT | Not started |
-| Data processing agreements with Google, Twilio and ElevenLabs | Hospital legal | Not started |
+| Data processing agreements with Google, Twilio and ElevenLabs; decide whether a Telegram channel is acceptable for health data (Telegram's own terms, no DPA) | Hospital legal | Not started |
 | Retention schedule for audit logs and recordings approved by the DPO | DPO | Not started |
 
 ## 5. Sign-off

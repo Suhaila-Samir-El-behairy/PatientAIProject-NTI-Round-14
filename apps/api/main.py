@@ -11,7 +11,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from apps.agents.shared.config import get_settings
 from apps.api.middleware.audit import AccessLogMiddleware
-from apps.api.routes import admin, chat, staff_page, voice, web_voice
+from apps.api.routes import admin, chat, staff_page, telegram, voice, web_voice
 from apps.channels import registry
 from apps.observability.logging import configure_logging
 from apps.observability.metrics import REGISTRY
@@ -62,6 +62,7 @@ app.include_router(admin.admin_router)
 app.include_router(voice.router)
 app.include_router(web_voice.router)
 app.include_router(staff_page.router)
+app.include_router(telegram.router)
 
 
 @app.get("/health")
