@@ -17,7 +17,8 @@ Rules:
   (mild ~3, moderate ~5, severe / "جامد" / "مش قادر" ~8). Otherwise null.
 - duration_hours: convert what the patient said ("since yesterday" = 24, "3 days" = 72). Otherwise null.
 - red_flags: only ids from {red_flag_ids}, only if clearly described.
-- age / pregnant: only if stated.
+- age / pregnant: only if stated. age_months: for a child under 3 years, the age in months if stated
+  (a baby a few days or weeks old = 0).
 - refuses_info: true if the patient refuses to describe symptoms.
 - wants_human: true if the patient asks for a human / real person / doctor to talk to.
 """

@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     chat_phone_verification: bool = True
     otp_ttl_minutes: int = 5
     otp_max_tries: int = 3
+    clinical_review_target_minutes: int = 60   # flagged (orange / unclear) triage reviewed within this time
     staff_api_key: str = ""                # break-glass admin X-Staff-Key; leave empty once staff users exist
     staff_users_path: str = "staff_users.json"   # per-user tokens (hashed) + roles; scripts/staff_users.py
 

@@ -1,0 +1,25 @@
+{
+  "_note": "ILLUSTRATIVE, for clinician review. When a protocol suggests a medicine, the triage agent leaves it out if the patient's record shows an allergy to it, a condition where it needs a doctor's advice, or that they already take it. Terms are matched as lower-case substrings of the record's entries.",
+  "paracetamol": {
+    "allergy_terms": [
+      "paracetamol",
+      "acetaminophen",
+      "panadol",
+      "باراسيتامول",
+      "بنادول"
+    ],
+    "condition_terms": [
+      "liver",
+      "cirrhosis",
+      "hepatitis",
+      "كبد"
+    ],
+    "already_taking_terms": [
+      "paracetamol",
+      "acetaminophen",
+      "panadol",
+      "باراسيتامول",
+      "بنادول"
+    ]
+  }
+}

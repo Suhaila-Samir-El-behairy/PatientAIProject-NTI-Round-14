@@ -44,7 +44,8 @@ on a CPU; no paid service is used. Recorded with Chromium playing a recording as
     `pip install '.[voice-local]'`.
 - **Emergencies**: an SBAR summary paged to the on-call doctor, a 30-second acknowledgement target, then the next
   person on the chain.
-- **Staff console** (`/staff`): live emergency pages with acknowledge, decision traces, patient data requests
+- **Staff console** (`/staff`): live emergency pages with acknowledge, a review queue where clinicians check
+  every orange result and call back, decision traces, patient data requests
   (export, withdraw consent, erase), audit log with an integrity check. What each person sees depends on their role.
 - **Privacy and security by design**: consent before any health data is used (Law 151/2020), phone verification
   by SMS code, a hash-chained audit log, per-user staff tokens with roles, AES-256-GCM encrypted Postgres storage,
@@ -101,7 +102,8 @@ messages "sent" to the number you gave, such as the 6-digit code, so you can fin
 ### Staff console
 
 Open **http://localhost:8000/staff** and sign in with a staff token. Clinicians see emergency pages as they
-arrive (with the SBAR summary and a 30 s timer) and acknowledge them; reception handles patient data requests
+arrive (with the SBAR summary and a 30 s timer) and acknowledge them, and work through the **Needs review** queue
+of orange results (close each as agree, called the patient or changed the plan); reception handles patient data requests
 (export, withdraw consent, erase); admins also see staff, the SMS outbox and the audit log, with a check that
 its hash chain is intact. Each person sees only what their role allows. Create tokens with:
 

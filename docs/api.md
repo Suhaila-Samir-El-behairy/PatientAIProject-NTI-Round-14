@@ -122,7 +122,7 @@ Production plan: hospital SSO mapped to the same roles.
 
 | Role | Can |
 | --- | --- |
-| `clinician` | Read pages, acknowledge pages **as themselves** (their roster `contact_id`), read session summaries and traces |
+| `clinician` | Read pages, acknowledge pages **as themselves** (their roster `contact_id`), read session summaries and traces, the clinician review queue |
 | `reception` | Read pages, read session summaries and traces, patient data requests (export, withdraw consent, erase) |
 | `admin` | Everything, including the SMS outbox, the staff list, the audit log, and acknowledging for another contact |
 
@@ -133,6 +133,8 @@ Production plan: hospital SSO mapped to the same roles.
 | POST   | `/pages/{page_id}/ack`   | No body needed: a clinician acknowledges as their own `contact_id`. Admins may send `{"contact_id": "D011"}`. Only contacts on that page's chain (403 otherwise) |
 | GET    | `/admin/sessions?active=true` | Session summaries (band, appointment, page, end reason); no message text |
 | GET    | `/admin/sessions/{id}/trace` | The agent decisions of one session, as readable lines (technical framework §10.1); no message text |
+| GET    | `/admin/reviews?status=pending` | Clinician, admin (`reviews:manage`): triage results flagged for review (`pending`, oldest first; `done`; `all`): symptoms understood, age, conditions, band and why, clinic, booking, phone, minutes waiting and `late` against `CLINICAL_REVIEW_TARGET_MINUTES`. No message text |
+| POST   | `/admin/reviews/{session_id}` | Body `{"outcome": "agree" \| "called_patient" \| "changed_plan", "note": "..."}` (note up to 500 characters). Audited as `clinical_review`. **409** if the session is not flagged or was already reviewed |
 | GET    | `/admin/me`              | Who the token belongs to: name, role, roster id, permissions |
 | GET    | `/admin/staff`           | Admin: staff users (names, roles, roster ids; never tokens or hashes) |
 | GET    | `/admin/audit?limit=100` | Admin (`audit:read`): newest audit entries first (actors, actions, hashes; no PII) and `verified`, the result of checking the whole hash chain. `limit` 1–1000 |

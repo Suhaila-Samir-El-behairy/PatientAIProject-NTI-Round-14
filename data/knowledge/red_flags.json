@@ -290,6 +290,160 @@
         "bala3 7oboob",
         "gor3a zyada"
       ]
+    },
+    "meningitis_signs": {
+      "en": [
+        "rash that doesn't fade",
+        "rash that does not fade",
+        "rash doesn't fade",
+        "rash does not fade",
+        "rash doesn't go away when pressed",
+        "rash that doesn't go away when pressed",
+        "purple spots",
+        "purple rash"
+      ],
+      "ar": [
+        "طفح مش بيختفي",
+        "طفح مبيختفيش",
+        "بقع بنفسجي",
+        "بقع بنفسجية",
+        "طفح لونه بنفسجي"
+      ],
+      "franco": [
+        "ba2a3 banafsegy"
+      ]
+    },
+    "thunderclap_headache": {
+      "en": [
+        "worst headache of my life",
+        "worst headache ever",
+        "worst headache i've ever had",
+        "thunderclap headache",
+        "sudden severe headache",
+        "sudden terrible headache",
+        "headache like being hit on the head"
+      ],
+      "ar": [
+        "اسوأ صداع",
+        "أسوأ صداع في حياتي",
+        "صداع مفاجئ",
+        "صداع فجأة جامد",
+        "وجع دماغ فجأة جامد",
+        "زي ما حد ضربني على دماغي"
+      ],
+      "franco": [
+        "aswa2 suda3",
+        "suda3 fag2a"
+      ]
+    },
+    "pregnancy_emergency": {
+      "en": [
+        "baby isn't moving",
+        "baby is not moving",
+        "baby stopped moving",
+        "baby moving less",
+        "baby is moving less",
+        "can't feel the baby move",
+        "can't feel the baby moving",
+        "not felt the baby move",
+        "reduced fetal movement",
+        "reduced movements"
+      ],
+      "ar": [
+        "الجنين مش بيتحرك",
+        "البيبي مش بيتحرك",
+        "حركة الجنين قلت",
+        "حركة البيبي قلت",
+        "مش حاسة بحركة",
+        "الجنين بطل يتحرك",
+        "البيبي بطل يتحرك"
+      ],
+      "franco": [
+        "el genin msh byt7arak",
+        "el baby msh byt7arak"
+      ]
+    },
+    "sick_infant": {
+      "en": [
+        "baby is floppy",
+        "baby is limp",
+        "floppy baby",
+        "baby won't feed",
+        "baby isn't feeding",
+        "baby is not feeding",
+        "baby not feeding",
+        "baby won't wake",
+        "baby is hard to wake"
+      ],
+      "ar": [
+        "البيبي مش بيرضع",
+        "مش راضي يرضع",
+        "مش راضية ترضع",
+        "بطل يرضع",
+        "بطلت ترضع",
+        "مبطل رضاعة",
+        "الطفل مرخي",
+        "البيبي مرخي",
+        "جسمه مرخي",
+        "مش بيصحى للرضاعة"
+      ],
+      "franco": [
+        "msh byrda3",
+        "batal yerda3"
+      ]
+    },
+    "gi_bleeding": {
+      "en": [
+        "black stool",
+        "black stools",
+        "black poop",
+        "tarry stool",
+        "tar-like stool",
+        "black tarry"
+      ],
+      "ar": [
+        "براز اسود",
+        "البراز اسود",
+        "البراز لونه اسود",
+        "حمام اسود",
+        "البراز زي القطران"
+      ],
+      "franco": [
+        "baraz eswed"
+      ]
+    },
+    "severe_burn": {
+      "en": [
+        "burned his face",
+        "burned her face",
+        "burned my face",
+        "burn on the face",
+        "burns on the face",
+        "big burn",
+        "large burn",
+        "bad burn",
+        "chemical burn",
+        "acid burn",
+        "electric shock",
+        "electrocuted"
+      ],
+      "ar": [
+        "اتحرق في وشه",
+        "اتحرقت في وشها",
+        "اتحرقت في وشي",
+        "حرق في الوش",
+        "حرق كبير",
+        "حروق كبيرة",
+        "حرق جامد",
+        "مية نار",
+        "اتكهرب",
+        "اتكهربت",
+        "كهربا مسكته",
+        "صعق كهربائي"
+      ],
+      "franco": [
+        "etkahrab"
+      ]
     }
   },
   "handoff_human": {
@@ -335,6 +489,263 @@
       "alghy el mowaf2a",
       "alghy mowaf2ty",
       "es7ab el mowaf2a"
+    ]
+  },
+  "red_flag_combinations": {
+    "_note": "A flag fires when every group has at least one matching phrase anywhere in what the patient said (same matching rules as above). For presentations that are only an emergency in combination.",
+    "febrile_infant": [
+      {
+        "en": [
+          "newborn",
+          "new born",
+          "days old",
+          "day old",
+          "week old",
+          "weeks old",
+          "1 month old",
+          "one month old",
+          "2 months old",
+          "two months old",
+          "2 month old",
+          "two month old"
+        ],
+        "ar": [
+          "مولود",
+          "حديث الولادة",
+          "عمره ايام",
+          "عمرها ايام",
+          "عمره اسبوع",
+          "عمرها اسبوع",
+          "عمره اسبوعين",
+          "عمرها اسبوعين",
+          "عمره شهر",
+          "عمرها شهر",
+          "عمره شهرين",
+          "عمرها شهرين"
+        ],
+        "franco": [
+          "mawlod"
+        ]
+      },
+      {
+        "en": [
+          "fever",
+          "feverish",
+          "high temperature",
+          "temperature",
+          "feels hot",
+          "is hot"
+        ],
+        "ar": [
+          "سخونية",
+          "سخونيه",
+          "حرارة",
+          "حراره",
+          "سخن"
+        ],
+        "franco": [
+          "sokhnya",
+          "sokhonya",
+          "7arara"
+        ]
+      }
+    ],
+    "meningitis_signs": [
+      {
+        "en": [
+          "fever",
+          "feverish",
+          "high temperature",
+          "temperature",
+          "feels hot",
+          "is hot"
+        ],
+        "ar": [
+          "سخونية",
+          "سخونيه",
+          "حرارة",
+          "حراره",
+          "سخن"
+        ],
+        "franco": [
+          "sokhnya",
+          "sokhonya",
+          "7arara"
+        ]
+      },
+      {
+        "en": [
+          "stiff neck",
+          "neck is stiff",
+          "neck stiffness",
+          "can't bend his neck",
+          "can't bend my neck",
+          "can't bend her neck"
+        ],
+        "ar": [
+          "رقبتي متخشبة",
+          "رقبته متخشبة",
+          "رقبتها متخشبة",
+          "تيبس في الرقبة",
+          "تيبس الرقبة",
+          "مش قادر يحني رقبته",
+          "مش قادرة تحني رقبتها",
+          "رقبتي ناشفة"
+        ],
+        "franco": [
+          "ra2abty mitkhashaba",
+          "ra2abto mitkhashaba"
+        ]
+      }
+    ],
+    "head_injury": [
+      {
+        "en": [
+          "hit my head",
+          "hit his head",
+          "hit her head",
+          "banged my head",
+          "banged his head",
+          "banged her head",
+          "fell on his head",
+          "fell on her head",
+          "fell on my head",
+          "head injury",
+          "knocked his head",
+          "knocked my head",
+          "knocked her head"
+        ],
+        "ar": [
+          "خبط دماغه",
+          "خبطت دماغي",
+          "خبطت دماغها",
+          "اتخبط في دماغه",
+          "وقع على دماغه",
+          "وقعت على دماغها",
+          "وقعت على دماغي",
+          "اتخبط في راسه",
+          "خبط راسه",
+          "خبطة في الدماغ",
+          "خبطة في الراس"
+        ],
+        "franco": [
+          "5abat dema3'o",
+          "wa2a3 3ala dema3'o"
+        ]
+      },
+      {
+        "en": [
+          "vomiting",
+          "vomited",
+          "throwing up",
+          "threw up",
+          "confused",
+          "drowsy",
+          "very sleepy",
+          "won't wake",
+          "can't remember"
+        ],
+        "ar": [
+          "بيرجع",
+          "ترجيع",
+          "استفرغ",
+          "بيستفرغ",
+          "متلخبط",
+          "مش مركز",
+          "نعسان",
+          "مش فاكر حاجة"
+        ],
+        "franco": [
+          "byraga3",
+          "mitla5bat"
+        ]
+      }
+    ],
+    "pregnancy_emergency": [
+      {
+        "en": [
+          "pregnant",
+          "pregnancy"
+        ],
+        "ar": [
+          "حامل",
+          "الحمل"
+        ],
+        "franco": [
+          "7amel"
+        ]
+      },
+      {
+        "en": [
+          "bleeding",
+          "spotting",
+          "passing blood",
+          "losing blood"
+        ],
+        "ar": [
+          "نزيف",
+          "بنزف",
+          "بتنزف",
+          "نازل دم",
+          "نازل مني دم",
+          "نزل دم",
+          "نزلت دم"
+        ],
+        "franco": [
+          "nazif",
+          "nazeef",
+          "nazel dam"
+        ]
+      }
+    ],
+    "diabetic_emergency": [
+      {
+        "en": [
+          "diabetic",
+          "diabetes",
+          "blood sugar",
+          "his sugar",
+          "her sugar",
+          "my sugar",
+          "insulin"
+        ],
+        "ar": [
+          "مريض سكر",
+          "مريضة سكر",
+          "عنده سكر",
+          "عندها سكر",
+          "السكر",
+          "انسولين"
+        ],
+        "franco": [
+          "3ando sokar",
+          "3andaha sokar"
+        ]
+      },
+      {
+        "en": [
+          "confused",
+          "drowsy",
+          "very sleepy",
+          "won't wake",
+          "hard to wake",
+          "sweaty and shaking",
+          "shaking and sweating"
+        ],
+        "ar": [
+          "متلخبط",
+          "متلخبطة",
+          "مش مركز",
+          "مش مركزة",
+          "نعسان",
+          "مش بيصحى",
+          "عرقان وبيرتعش",
+          "بيرتعش وعرقان"
+        ],
+        "franco": [
+          "mitla5bat"
+        ]
+      }
     ]
   }
 }

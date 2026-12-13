@@ -422,7 +422,14 @@ score = max(s_i)
       + 0.10 if age >= 65 or age < 5
       + 0.05 per high-risk chronic condition (max +0.10)
 minimum orange if: any symptom severity >= 8 | infant (< 1 y) with fever | pregnancy + abdominal pain
+red before scoring: a baby under 3 months with fever (rule_red_flags)
 ```
+
+**Medicines in the advice.** A protocol may suggest an over-the-counter medicine (`medication` on the chunk, e.g.
+paracetamol). [`medication.py`](../apps/agents/shared/medication.py) leaves it out, telling the patient to ask a
+pharmacist or doctor, when the History record shows an allergy to it, a condition that needs a doctor's advice
+(liver disease for paracetamol) or that it is already taken. Without a record (not identified or no consent) it
+comes with a short caution. Rules: `data/knowledge/medication_safety.json`, illustrative, for clinician review.
 
 The patient-facing explanation comes from fixed bilingual templates plus the advice text stored on the cited KB chunk ([`prompts.py`](../apps/agents/shared/prompts.py)). No free LLM text reaches the patient in Phase 1, so it can never contain a diagnosis. Weights are illustrative and must be calibrated with a clinician.
 
@@ -465,10 +472,18 @@ These run in the **input guardrail**, before any LLM call, and again inside Tria
 | "chest pain" / "وجع في صدري", "ألم في الصدر"                                                   | `band = red`, `next_action = escalate_emergency` |
 | "unconscious", "fainted" / "أغمى عليه", "فاقد الوعي"                                            | `band = red`, `next_action = escalate_emergency` |
 | "suicide", "kill myself" / "عايز أموت", "هنتحر", "انتحار"                                       | `band = red`, `next_action = escalate_emergency` (+ crisis line message) |
+| Baby under 3 months with fever (age in months from the LLM, or "newborn" / "عمره شهرين" + fever) | `band = red`, `next_action = escalate_emergency` (NICE NG143 high risk) |
+| Fever + stiff neck, or a rash that does not fade / "سخونية" + "رقبته متخشبة"                     | `band = red`, `next_action = escalate_emergency` |
+| "worst headache of my life" / "أسوأ صداع في حياتي"; head injury + vomiting or confusion          | `band = red`, `next_action = escalate_emergency` |
+| Pregnant + bleeding, baby moving less / "حامل ونازل دم", "البيبي مش بيتحرك"                       | `band = red`, `next_action = escalate_emergency` |
+| Floppy or not-feeding baby, black stools, diabetic + confused, serious burn or electric shock   | `band = red`, `next_action = escalate_emergency` |
 | Age < 1 with fever                                                                            | `band = orange` (minimum)                        |
 | Pregnancy + abdominal pain                                                                    | `band = orange` (minimum)                        |
 | "human", "real person" / "عايز أكلم حد", "دكتور حقيقي"                                          | Stop triage, `next_action = handoff_human` → Escalation (non-emergency handoff) |
 
+> Some flags are only an emergency in combination (fever **and** a stiff neck): `red_flag_combinations` in the
+> same file lists groups of phrases, and the flag fires when every group matches somewhere in what the patient said.
+>
 > The phrase lists live in `data/knowledge/red_flags.json`, are matched after Arabic normalization (alef/ya/ta-marbuta folding, diacritics stripped), and **must be reviewed by a clinician** before the pilot.
 
 **Error Cases**
@@ -1102,6 +1117,12 @@ The page holds no data: after sign-in it calls the same staff API as any other c
 - **Emergency pages**: refreshed every 5 s, open pages first with the time waiting against the 30 s target,
   the SBAR summary, the on-call chain and who was paged. A clinician acknowledges as themselves (the button is
   off if they are not on that page's chain); an admin picks the contact. The tab title shows the open count.
+- **Needs review** (clinician, admin): the triage results flagged `requires_clinician_review` (orange, and the
+  cautious default when symptoms stay unclear), oldest first, with the time waiting against
+  `CLINICAL_REVIEW_TARGET_MINUTES` (60). Each card shows what was understood (symptoms, severity, duration, age,
+  conditions), why the band was chosen, the clinic, the booking and the number to call. The clinician closes it as
+  *agree*, *called the patient* or *changed the plan*, with an optional note; it is stored on the session and
+  written to the audit log under their name. Red is not here: it is paged.
 - **Sessions**: summaries and the decision trace of one session (no message text).
 - **Patient rights** (reception, admin): export with a JSON download, withdraw consent, erase (the patient id
   must be typed to confirm).

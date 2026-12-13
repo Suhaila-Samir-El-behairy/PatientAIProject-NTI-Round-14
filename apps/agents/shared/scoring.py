@@ -13,6 +13,7 @@ the same answer every time, so it can be unit-tested and audited.
     then minimum-band rules -> at least orange for:
         any symptom with severity >= 8 (severe symptoms need same-day review),
         infant (< 1 y) with fever, pregnancy + abdominal pain
+    red, before any scoring (rule_red_flags): a baby under 3 months with a fever
 
 ILLUSTRATIVE WEIGHTS: must be calibrated with a clinician against real gold cases.
 """
@@ -24,6 +25,7 @@ from apps.agents.shared.schemas import Band, Chunk, Symptom, score_to_band
 
 DEFAULT_SEVERITY = 5
 ORANGE_MIN_SCORE = 0.51
+FEBRILE_INFANT_MONTHS = 3            # NICE NG143: under 3 months with a fever = high risk
 SEVERE_SEVERITY = 8
 HIGH_RISK_CONDITIONS = {
     "diabetes", "type-2 diabetes", "type-1 diabetes", "hypertension", "heart disease",
@@ -92,6 +94,14 @@ def score_risk(
 
     score = round(min(1.0, max(0.0, score)), 2)
     return ScoreResult(score, score_to_band(score), factors)
+
+
+def rule_red_flags(symptom_names: set[str], age_months: int | None) -> list[str]:
+    """Red flags that follow from facts, not from phrases (the phrase lists cover the same in words)."""
+    flags = []
+    if "fever" in symptom_names and age_months is not None and age_months < FEBRILE_INFANT_MONTHS:
+        flags.append("febrile_infant")
+    return flags
 
 
 def map_score_to_band(score: float) -> Band:

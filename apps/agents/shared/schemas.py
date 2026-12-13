@@ -89,6 +89,8 @@ class SymptomSet(BaseModel):
     symptoms: list[Symptom] = []
     age: int | None = Field(default=None, ge=0, le=120,
                                description="Age if stated in the conversation")
+    age_months: int | None = Field(default=None, ge=0, le=35,
+                                   description="For a child under 3 years: age in months if stated (days or weeks: 0)")
     pregnant: bool | None = None
     red_flags: list[str] = Field(default=[], description="Red-flag ids described indirectly")
     refuses_info: bool = False
@@ -105,6 +107,9 @@ class Chunk(BaseModel):
     specialty: str | None = None
     advice_en: str = ""
     advice_ar: str = ""
+    medication: str | None = None    # an over-the-counter medicine the advice may suggest (checked per patient)
+    medication_en: str = ""
+    medication_ar: str = ""
     source: str = ""
     score: float | None = None        # similarity, when retrieved by search
 
@@ -229,6 +234,7 @@ class SessionState(BaseModel):
     scheduling: SchedulingOutput | None = None
     communication: CommunicationOutput | None = None
     escalation: EscalationOutput | None = None
+    clinical_review: dict | None = None  # {"outcome", "note", "by", "at"} once a clinician has reviewed triage
 
     # Routing control
     current_step: Step = "intake"

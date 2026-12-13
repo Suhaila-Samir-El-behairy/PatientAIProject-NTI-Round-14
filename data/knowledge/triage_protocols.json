@@ -18,9 +18,12 @@
         "حراره",
         "سخن"
       ],
-      "advice_en": "Rest, drink plenty of fluids, and use paracetamol as directed on the pack. Seek care sooner if the fever rises, lasts more than 3 days, or new symptoms appear.",
-      "advice_ar": "ارتاح واشرب سوايل كتير، وممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة. لو الحرارة زادت أو كملت أكتر من ٣ أيام أو ظهرت أعراض جديدة لازم تكشف بدري.",
-      "specialty": "general_practice"
+      "advice_en": "Rest and drink plenty of fluids. Seek care sooner if the fever rises, lasts more than 3 days, or new symptoms appear.",
+      "advice_ar": "ارتاح واشرب سوايل كتير. لو الحرارة زادت أو كملت أكتر من ٣ أيام أو ظهرت أعراض جديدة لازم تكشف بدري.",
+      "specialty": "general_practice",
+      "medication": "paracetamol",
+      "medication_en": "Paracetamol as directed on the pack can help with pain or fever.",
+      "medication_ar": "ممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة للوجع أو السخونية."
     },
     {
       "chunk_id": "KB-002",
@@ -56,9 +59,12 @@
         "الزور",
         "بلع"
       ],
-      "advice_en": "Warm drinks, salt-water gargles and paracetamol can help. Book a visit if it lasts more than a week.",
-      "advice_ar": "المشروبات الدافية والغرغرة بمية وملح والباراسيتامول ممكن يساعدوا. احجز كشف لو كمل أكتر من أسبوع.",
-      "specialty": "ent"
+      "advice_en": "Warm drinks and salt-water gargles can help. Book a visit if it lasts more than a week.",
+      "advice_ar": "المشروبات الدافية والغرغرة بمية وملح ممكن يساعدوا. احجز كشف لو كمل أكتر من أسبوع.",
+      "specialty": "ent",
+      "medication": "paracetamol",
+      "medication_en": "Paracetamol as directed on the pack can help with pain or fever.",
+      "medication_ar": "ممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة للوجع أو السخونية."
     },
     {
       "chunk_id": "KB-004",
@@ -97,9 +103,12 @@
         "دماغي",
         "راسي"
       ],
-      "advice_en": "Rest in a quiet room, drink water, and use simple pain relief as directed. Book a visit if headaches keep coming back.",
-      "advice_ar": "ارتاح في مكان هادي واشرب مية وخد مسكن بسيط حسب الجرعة. احجز كشف لو الصداع بيتكرر.",
-      "specialty": "general_practice"
+      "advice_en": "Rest in a quiet room and drink water. Book a visit if headaches keep coming back.",
+      "advice_ar": "ارتاح في مكان هادي واشرب مية. احجز كشف لو الصداع بيتكرر.",
+      "specialty": "general_practice",
+      "medication": "paracetamol",
+      "medication_en": "Paracetamol as directed on the pack can help with pain or fever.",
+      "medication_ar": "ممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة للوجع أو السخونية."
     },
     {
       "chunk_id": "KB-006",
@@ -198,9 +207,12 @@
         "ظهري",
         "وسطي"
       ],
-      "advice_en": "Stay gently active and use simple pain relief as directed.",
-      "advice_ar": "اتحرك بهدوء وخد مسكن بسيط حسب الجرعة.",
-      "specialty": "orthopedics"
+      "advice_en": "Stay gently active.",
+      "advice_ar": "اتحرك بهدوء.",
+      "specialty": "orthopedics",
+      "medication": "paracetamol",
+      "medication_en": "Paracetamol as directed on the pack can help with pain or fever.",
+      "medication_ar": "ممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة للوجع أو السخونية."
     },
     {
       "chunk_id": "KB-011",
@@ -277,9 +289,12 @@
         "ودني",
         "الودن"
       ],
-      "advice_en": "Simple pain relief as directed can help. Do not put anything inside the ear.",
-      "advice_ar": "المسكن البسيط حسب الجرعة ممكن يساعد. متحطش أي حاجة جوه الودن.",
-      "specialty": "ent"
+      "advice_en": "Do not put anything inside the ear.",
+      "advice_ar": "متحطش أي حاجة جوه الودن.",
+      "specialty": "ent",
+      "medication": "paracetamol",
+      "medication_en": "Paracetamol as directed on the pack can help with pain or fever.",
+      "medication_ar": "ممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة للوجع أو السخونية."
     },
     {
       "chunk_id": "KB-015",
@@ -297,9 +312,12 @@
         "ركبتي",
         "مفصل"
       ],
-      "advice_en": "Rest the joint, apply a cold pack, and use simple pain relief as directed.",
-      "advice_ar": "ريّح المفصل وحط كمادات باردة وخد مسكن بسيط حسب الجرعة.",
-      "specialty": "orthopedics"
+      "advice_en": "Rest the joint and apply a cold pack.",
+      "advice_ar": "ريّح المفصل وحط كمادات باردة.",
+      "specialty": "orthopedics",
+      "medication": "paracetamol",
+      "medication_en": "Paracetamol as directed on the pack can help with pain or fever.",
+      "medication_ar": "ممكن تاخد باراسيتامول حسب الجرعة المكتوبة على العلبة للوجع أو السخونية."
     },
     {
       "chunk_id": "GEN-001",
@@ -464,6 +482,153 @@
       ],
       "advice_en": "Poisoning or an overdose is an emergency. Call 123 now and keep the packet or bottle to show the doctors.",
       "advice_ar": "التسمم أو الجرعة الزيادة حالة طوارئ. اتصل بـ ١٢٣ حالا وخلي العلبة أو الإزازة معاك عشان توريها للدكاترة.",
+      "specialty": "emergency"
+    },
+    {
+      "chunk_id": "RF-010",
+      "kind": "red_flag",
+      "symptom": "febrile_infant",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "A baby under 3 months old with a fever needs a doctor now. Go to the nearest emergency department or call 123.",
+      "text_ar": "الطفل اللي عمره أقل من ٣ شهور وعنده سخونية لازم دكتور يشوفه حالا. روح أقرب طوارئ أو اتصل بـ ١٢٣.",
+      "keywords": [
+        "newborn fever",
+        "مولود سخونية"
+      ],
+      "advice_en": "A baby under 3 months old with a fever needs a doctor now. Go to the nearest emergency department or call 123.",
+      "advice_ar": "الطفل اللي عمره أقل من ٣ شهور وعنده سخونية لازم دكتور يشوفه حالا. روح أقرب طوارئ أو اتصل بـ ١٢٣.",
+      "specialty": "pediatrics"
+    },
+    {
+      "chunk_id": "RF-011",
+      "kind": "red_flag",
+      "symptom": "meningitis_signs",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "Fever with a stiff neck, or a rash that does not fade when you press a glass on it, can be a serious infection. Go to the nearest emergency department now or call 123.",
+      "text_ar": "السخونية مع تيبس الرقبة، أو طفح مش بيختفي لما تضغط عليه بكوباية، ممكن تكون عدوى خطيرة. روح أقرب طوارئ حالا أو اتصل بـ ١٢٣.",
+      "keywords": [
+        "stiff neck",
+        "rash",
+        "تيبس الرقبة"
+      ],
+      "advice_en": "Fever with a stiff neck, or a rash that does not fade when you press a glass on it, can be a serious infection. Go to the nearest emergency department now or call 123.",
+      "advice_ar": "السخونية مع تيبس الرقبة، أو طفح مش بيختفي لما تضغط عليه بكوباية، ممكن تكون عدوى خطيرة. روح أقرب طوارئ حالا أو اتصل بـ ١٢٣.",
+      "specialty": "emergency"
+    },
+    {
+      "chunk_id": "RF-012",
+      "kind": "red_flag",
+      "symptom": "thunderclap_headache",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "A sudden, very severe headache, the worst ever, needs emergency care. Call 123 or go to the nearest emergency department now.",
+      "text_ar": "الصداع المفاجئ الشديد جدا، أسوأ صداع في حياتك، محتاج طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ حالا.",
+      "keywords": [
+        "worst headache",
+        "اسوأ صداع"
+      ],
+      "advice_en": "A sudden, very severe headache, the worst ever, needs emergency care. Call 123 or go to the nearest emergency department now.",
+      "advice_ar": "الصداع المفاجئ الشديد جدا، أسوأ صداع في حياتك، محتاج طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ حالا.",
+      "specialty": "emergency"
+    },
+    {
+      "chunk_id": "RF-013",
+      "kind": "red_flag",
+      "symptom": "head_injury",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "A head injury followed by vomiting, confusion or unusual sleepiness needs emergency care. Call 123 or go to the nearest emergency department now.",
+      "text_ar": "الخبطة في الدماغ لو بعدها ترجيع أو لخبطة أو نعاس غريب محتاجة طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ حالا.",
+      "keywords": [
+        "head injury",
+        "خبطة في الدماغ"
+      ],
+      "advice_en": "A head injury followed by vomiting, confusion or unusual sleepiness needs emergency care. Call 123 or go to the nearest emergency department now.",
+      "advice_ar": "الخبطة في الدماغ لو بعدها ترجيع أو لخبطة أو نعاس غريب محتاجة طوارئ. اتصل بـ ١٢٣ أو روح أقرب طوارئ حالا.",
+      "specialty": "emergency"
+    },
+    {
+      "chunk_id": "RF-014",
+      "kind": "red_flag",
+      "symptom": "pregnancy_emergency",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "Bleeding in pregnancy, or your baby moving less than usual, needs to be checked now. Go to the nearest maternity emergency unit or call 123.",
+      "text_ar": "النزيف أثناء الحمل، أو إن حركة البيبي تقل عن العادي، لازم يتكشف عليه حالا. روحي أقرب طوارئ نسا وتوليد أو اتصلي بـ ١٢٣.",
+      "keywords": [
+        "pregnancy bleeding",
+        "نزيف حمل"
+      ],
+      "advice_en": "Bleeding in pregnancy, or your baby moving less than usual, needs to be checked now. Go to the nearest maternity emergency unit or call 123.",
+      "advice_ar": "النزيف أثناء الحمل، أو إن حركة البيبي تقل عن العادي، لازم يتكشف عليه حالا. روحي أقرب طوارئ نسا وتوليد أو اتصلي بـ ١٢٣.",
+      "specialty": "obstetrics_gynecology"
+    },
+    {
+      "chunk_id": "RF-015",
+      "kind": "red_flag",
+      "symptom": "sick_infant",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "A baby who is floppy, very hard to wake or not feeding needs a doctor now. Call 123 or go to the nearest emergency department.",
+      "text_ar": "البيبي اللي جسمه مرخي أو صعب يصحى أو مش بيرضع لازم دكتور يشوفه حالا. اتصل بـ ١٢٣ أو روح أقرب طوارئ.",
+      "keywords": [
+        "floppy baby",
+        "مش بيرضع"
+      ],
+      "advice_en": "A baby who is floppy, very hard to wake or not feeding needs a doctor now. Call 123 or go to the nearest emergency department.",
+      "advice_ar": "البيبي اللي جسمه مرخي أو صعب يصحى أو مش بيرضع لازم دكتور يشوفه حالا. اتصل بـ ١٢٣ أو روح أقرب طوارئ.",
+      "specialty": "pediatrics"
+    },
+    {
+      "chunk_id": "RF-016",
+      "kind": "red_flag",
+      "symptom": "gi_bleeding",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "Black, tar-like stools can mean bleeding in the stomach or bowel. Go to the nearest emergency department now, and call 123 if you feel faint.",
+      "text_ar": "البراز الأسود زي القطران ممكن يكون معناه نزيف في المعدة أو الأمعاء. روح أقرب طوارئ حالا، واتصل بـ ١٢٣ لو حاسس إنك هتدوخ.",
+      "keywords": [
+        "black stool",
+        "براز اسود"
+      ],
+      "advice_en": "Black, tar-like stools can mean bleeding in the stomach or bowel. Go to the nearest emergency department now, and call 123 if you feel faint.",
+      "advice_ar": "البراز الأسود زي القطران ممكن يكون معناه نزيف في المعدة أو الأمعاء. روح أقرب طوارئ حالا، واتصل بـ ١٢٣ لو حاسس إنك هتدوخ.",
+      "specialty": "emergency"
+    },
+    {
+      "chunk_id": "RF-017",
+      "kind": "red_flag",
+      "symptom": "diabetic_emergency",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "A person with diabetes who is confused, very drowsy, or sweaty and shaking needs help now. Call 123. If they are awake and can swallow, give them something sugary while you wait.",
+      "text_ar": "مريض السكر لو متلخبط أو نعسان جدا أو عرقان وبيرتعش محتاج مساعدة حالا. اتصل بـ ١٢٣. لو صاحي وقادر يبلع، اديله حاجة مسكرة لحد ما المساعدة توصل.",
+      "keywords": [
+        "diabetic confused",
+        "سكر متلخبط"
+      ],
+      "advice_en": "A person with diabetes who is confused, very drowsy, or sweaty and shaking needs help now. Call 123. If they are awake and can swallow, give them something sugary while you wait.",
+      "advice_ar": "مريض السكر لو متلخبط أو نعسان جدا أو عرقان وبيرتعش محتاج مساعدة حالا. اتصل بـ ١٢٣. لو صاحي وقادر يبلع، اديله حاجة مسكرة لحد ما المساعدة توصل.",
+      "specialty": "emergency"
+    },
+    {
+      "chunk_id": "RF-018",
+      "kind": "red_flag",
+      "symptom": "severe_burn",
+      "base_weight": 1.0,
+      "source": "Pilot red-flag policy (illustrative)",
+      "text_en": "Large burns, burns to the face, chemical burns and electric shocks need emergency care. Cool a burn under cool running water for 20 minutes and call 123.",
+      "text_ar": "الحروق الكبيرة أو حروق الوش أو الحروق الكيماوية والكهربا محتاجة طوارئ. حط الحرق تحت مية جارية فاترة ٢٠ دقيقة واتصل بـ ١٢٣.",
+      "keywords": [
+        "burn",
+        "electric shock",
+        "حرق",
+        "اتكهرب"
+      ],
+      "advice_en": "Large burns, burns to the face, chemical burns and electric shocks need emergency care. Cool a burn under cool running water for 20 minutes and call 123.",
+      "advice_ar": "الحروق الكبيرة أو حروق الوش أو الحروق الكيماوية والكهربا محتاجة طوارئ. حط الحرق تحت مية جارية فاترة ٢٠ دقيقة واتصل بـ ١٢٣.",
       "specialty": "emergency"
     }
   ]

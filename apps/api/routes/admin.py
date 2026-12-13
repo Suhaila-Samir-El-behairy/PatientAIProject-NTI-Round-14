@@ -9,13 +9,17 @@ event loop, which must not be touched from a worker thread.
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import UTC, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from apps.agents.orchestrator import Orchestrator
 from apps.agents.session_store import InMemorySessionStore
+from apps.agents.shared.config import get_settings
 from apps.agents.shared.pager import MockPager, UnknownPageError
+from apps.agents.shared.schemas import SessionState
 from apps.api.deps import get_orchestrator, get_pager, get_services, get_session_store
 from apps.api.middleware.auth import StaffUser, get_directory, require, require_staff
 from apps.observability.traces import summarize
@@ -79,6 +83,75 @@ async def session_trace(session_id: str, store: InMemorySessionStore = Depends(g
     if state is None:
         raise HTTPException(404, "Unknown session")
     return summarize(state)
+
+
+# --------------------------------------------------------------------------- #
+# Clinician review queue: triage results the system flags for a human (orange band, cautious defaults).
+# Red is not here: an emergency page is acknowledged on /pages.
+# --------------------------------------------------------------------------- #
+class ReviewRequest(BaseModel):
+    outcome: Literal["agree", "called_patient", "changed_plan"]
+    note: str = Field(default="", max_length=500)
+
+
+def _needs_review(st: SessionState) -> bool:
+    t = st.triage
+    return bool(t and t.requires_clinician_review and t.band != "red" and t.next_action != "need_more_info")
+
+
+def _review_row(st: SessionState, target_min: int) -> dict:
+    t = st.triage
+    last = next((e for e in reversed(st.trace) if e.get("agent") == "triage"), {})
+    flagged = last.get("ts") or st.started_at.isoformat()
+    waited = (datetime.now(UTC) - datetime.fromisoformat(str(flagged))).total_seconds() / 60
+    appt = st.scheduling if st.scheduling and st.scheduling.status == "booked" else None
+    return {
+        "session_id": st.session_id, "channel": st.channel, "flagged_at": flagged,
+        "minutes_waiting": round(waited), "target_minutes": target_min,
+        "late": st.clinical_review is None and waited > target_min,
+        "patient_id": st.patient.patient_id, "patient_phone": st.patient.phone,
+        "phone_verified": st.patient.phone_verified,
+        "band": t.band, "risk_score": t.risk_score, "next_action": t.next_action,
+        "specialty": t.suggested_specialty, "why": t.reasoning_trace, "cited_chunks": t.cited_chunks,
+        "symptoms": last.get("symptoms", []), "age": last.get("age"), "pregnant": last.get("pregnant"),
+        "conditions": st.history.conditions if st.history else [],
+        "appointment": ({"appointment_id": appt.appointment_id,
+                         "start": appt.slot_start.isoformat() if appt.slot_start else None} if appt else None),
+        "review": st.clinical_review,
+    }
+
+
+@admin_router.get("/reviews")
+async def list_reviews(status: Literal["pending", "done", "all"] = "pending",
+                       store: InMemorySessionStore = Depends(get_session_store),
+                       _: StaffUser = Depends(require("reviews:manage"))) -> list[dict]:
+    """Flagged triage results, oldest first (pending) or newest first (done). No message text."""
+    target = get_settings().clinical_review_target_minutes
+    rows = [_review_row(st, target) for st in store.sessions() if _needs_review(st)
+            and (status == "all" or (status == "pending") == (st.clinical_review is None))]
+    return sorted(rows, key=lambda r: r["flagged_at"], reverse=status != "pending")
+
+
+@admin_router.post("/reviews/{session_id}")
+async def close_review(session_id: str, req: ReviewRequest,
+                       store: InMemorySessionStore = Depends(get_session_store),
+                       orch: Orchestrator = Depends(get_orchestrator),
+                       user: StaffUser = Depends(require("reviews:manage"))) -> dict:
+    """Record the clinician's review of one flagged triage result (audited under their name)."""
+    async with store.lock(session_id):
+        st = store.get(session_id)
+        if st is None:
+            raise HTTPException(404, "Unknown session")
+        if not _needs_review(st):
+            raise HTTPException(409, "This session is not waiting for a clinician review")
+        if st.clinical_review is not None:
+            raise HTTPException(409, f"Already reviewed by {st.clinical_review['by']}")
+        st.clinical_review = {"outcome": req.outcome, "note": req.note.strip(), "by": user.name,
+                              "at": datetime.now(UTC).isoformat()}
+        store.save(st)
+    orch.repo.audit.record(user.actor, "clinical_review", input={"session_id": session_id},
+                           output={"outcome": req.outcome})
+    return _review_row(st, get_settings().clinical_review_target_minutes)
 
 
 # --------------------------------------------------------------------------- #

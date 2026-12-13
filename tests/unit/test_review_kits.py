@@ -29,10 +29,14 @@ def by_name(statuses):
 # --------------------------------------------------------------------------- #
 def test_sheets_cover_all_clinical_content(kit):
     kb = json.load(open("data/knowledge/triage_protocols.json", encoding="utf-8"))["chunks"]
-    rf = json.load(open("data/knowledge/red_flags.json", encoding="utf-8"))["red_flags"]
+    cfg = json.load(open("data/knowledge/red_flags.json", encoding="utf-8"))
+    rf = cfg["red_flags"]
+    combos = {k: v for k, v in cfg["red_flag_combinations"].items() if not k.startswith("_")}
     gold = json.load(open("data/eval/gold_cases.json", encoding="utf-8"))["cases"]
     assert {r[KEY_COL] for r in read_sheet(kit / "kb_review.csv")} == {c["chunk_id"] for c in kb}
-    assert len(read_sheet(kit / "red_flags_review.csv")) == sum(len(p) for langs in rf.values() for p in langs.values())
+    assert len(read_sheet(kit / "red_flags_review.csv")) == (
+        sum(len(p) for langs in rf.values() for p in langs.values())
+        + sum(len(p) for groups in combos.values() for g in groups for p in g.values()))
     rows = read_sheet(kit / "gold_cases_review.csv")
     assert [r[KEY_COL] for r in rows] == [c["id"] for c in gold]
     assert all(r["system_band"] in ("green", "yellow", "orange", "red") for r in rows)

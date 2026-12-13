@@ -20,6 +20,9 @@ def _to_chunk(chunk_id: str, document: str, meta: dict, score: float | None = No
         specialty=meta.get("specialty"),
         advice_en=meta.get("advice_en", ""),
         advice_ar=meta.get("advice_ar", ""),
+        medication=meta.get("medication") or None,
+        medication_en=meta.get("medication_en", ""),
+        medication_ar=meta.get("medication_ar", ""),
         source=meta.get("source", ""),
         score=score,
     )

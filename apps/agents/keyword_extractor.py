@@ -94,11 +94,14 @@ class KeywordSymptomExtractor:
             3 if any(p.search(norm) for p in self._mild) else 5
         duration = self._duration(norm)
         age = self._age(norm)
+        age_months = self._age_months(norm)
+        if age_months is not None and age is None:
+            age = age_months // 12
         pregnant = True if re.search(r"pregnan|حامل", norm) else None
         return SymptomSet(
             chief_complaint=text[:200],
             symptoms=[Symptom(name=n, severity=severity, duration_hours=duration) for n in names],
-            age=age, pregnant=pregnant,
+            age=age, age_months=age_months, pregnant=pregnant,
         )
 
     @staticmethod
@@ -121,6 +124,21 @@ class KeywordSymptomExtractor:
                 return 0
         if re.search(r"newborn|infant|رضيع|مولود", norm):
             return 0
+        return None
+
+    @staticmethod
+    def _age_months(norm: str) -> int | None:
+        """A baby's age in months, only when said as an age ("3 months old", "عمره شهرين"), never a duration."""
+        if re.search(r"newborn|new born|\d+\s*(?:days?|weeks?)[\s-]*old|مولود|حديث الولاده|عمر[هو]ا? (?:ايام|اسبوع)", norm):
+            return 0
+        if m := re.search(r"(\d{1,2})[\s-]*months?[\s-]*old", norm):
+            return int(m.group(1))
+        if m := re.search(r"عمر(?:ه|ها) (\d{1,2}) ?(?:شهور|شهر)", norm):
+            return int(m.group(1))
+        if re.search(r"عمر(?:ه|ها) شهرين", norm):
+            return 2
+        if re.search(r"عمر(?:ه|ها) شهر(?!ين)", norm):
+            return 1
         return None
 
     async def __call__(self, messages: list[Message]) -> SymptomSet:

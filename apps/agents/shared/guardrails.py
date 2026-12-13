@@ -49,12 +49,17 @@ class RedFlagDetector:
         self._red_flags: dict[str, list[tuple[str, re.Pattern, str]]] = {
             flag: self._compile(langs) for flag, langs in config["red_flags"].items()
         }
+        # Flags that need several things said together (fever + stiff neck): every group must match.
+        self._combos: dict[str, list[list[tuple[str, re.Pattern, str]]]] = {
+            flag: [self._compile(group) for group in groups]
+            for flag, groups in config.get("red_flag_combinations", {}).items() if not flag.startswith("_")
+        }
         self._handoff = self._compile(config.get("handoff_human", {}))
         self._withdraw = self._compile(config.get("withdraw_consent", {}))
 
     @property
     def red_flag_ids(self) -> list[str]:
-        return list(self._red_flags)
+        return list(dict.fromkeys([*self._red_flags, *self._combos]))
 
     @staticmethod
     def _compile(langs: dict[str, list[str]]) -> list[tuple[str, re.Pattern, str]]:
@@ -85,6 +90,13 @@ class RedFlagDetector:
                     flags.append(flag)
                     phrases.append(phrase)
                     break
+        for flag, groups in self._combos.items():
+            if flag in flags:
+                continue
+            hits = [next((phrase for phrase, pat, form in group if pat.search(forms[form])), None) for group in groups]
+            if all(hits):
+                flags.append(flag)
+                phrases.append(" + ".join(hits))
         wants_human = any(pat.search(forms[form]) for _, pat, form in self._handoff)
         withdraws = any(pat.search(forms[form]) for _, pat, form in self._withdraw)
         return GuardrailResult(red_flags=flags, matched_phrases=phrases, wants_human=wants_human,

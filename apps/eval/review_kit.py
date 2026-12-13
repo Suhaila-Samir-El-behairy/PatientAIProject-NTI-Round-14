@@ -41,7 +41,8 @@ def kb_rows() -> list[dict]:
     rows = []
     for c in kb["chunks"]:
         shown = {k: c.get(k, "") for k in ("kind", "symptom", "specialty", "base_weight", "text_en", "text_ar",
-                                            "advice_en", "advice_ar", "source")}
+                                            "advice_en", "advice_ar", "medication", "medication_en",
+                                            "medication_ar", "source")}
         rows.append({KEY_COL: c["chunk_id"], **shown, "fingerprint": _fp(shown)})
     return rows
 
@@ -54,6 +55,16 @@ def red_flag_rows() -> list[dict]:
             for i, phrase in enumerate(phrases, 1):
                 rows.append({KEY_COL: f"{flag}/{lang}/{i}", "flag": flag, "language": lang, "phrase": phrase,
                              "fingerprint": _fp(flag, lang, phrase)})
+    # Combinations: the flag fires only when every group matches ("part 1 of 2" + "part 2 of 2").
+    for flag, groups in cfg.get("red_flag_combinations", {}).items():
+        if flag.startswith("_"):
+            continue
+        for g, group in enumerate(groups, 1):
+            for lang, phrases in group.items():
+                for i, phrase in enumerate(phrases, 1):
+                    label = f"{flag} (together: part {g} of {len(groups)})"
+                    rows.append({KEY_COL: f"{flag}/all{g}/{lang}/{i}", "flag": label, "language": lang,
+                                 "phrase": phrase, "fingerprint": _fp(label, lang, phrase)})
     return rows
 
 
@@ -84,7 +95,8 @@ def scoring_rules_doc() -> list[dict]:
     return [
         {"id": "R1", "rule": "Band thresholds (risk score 0-1)",
          "value": f"green <= {b['green']}, yellow <= {b['yellow']}, orange <= {b['orange']}, red above"},
-        {"id": "R2", "rule": "Any red-flag phrase (red_flags_review.csv) or red flag found by the LLM",
+        {"id": "R2", "rule": "Any red-flag phrase or phrase combination (red_flags_review.csv), or red flag found "
+                             "by the LLM",
          "value": "red, score 1.0, no LLM wait: patient told to call 123 and on-call doctor paged"},
         {"id": "R3", "rule": "Per-symptom score", "value":
          f"base_weight x (0.4 + 0.6 x severity/10); severity 0-10, default {sc.DEFAULT_SEVERITY} when not said"},
@@ -95,6 +107,8 @@ def scoring_rules_doc() -> list[dict]:
          f"+0.05 each (max +0.10): {', '.join(sorted(sc.HIGH_RISK_CONDITIONS))}"},
         {"id": "R8", "rule": "Severe symptom (severity >= 8)", "value": f"at least orange ({sc.ORANGE_MIN_SCORE})"},
         {"id": "R9", "rule": "Infant under 1 year with fever", "value": f"at least orange ({sc.ORANGE_MIN_SCORE})"},
+        {"id": "R9a", "rule": f"Baby under {sc.FEBRILE_INFANT_MONTHS} months with fever (age in months from the "
+                              "conversation)", "value": "red, as a red flag (febrile_infant): call 123 + page on-call"},
         {"id": "R10", "rule": "Pregnancy with abdominal pain", "value":
          f"at least orange ({sc.ORANGE_MIN_SCORE}); routed to obstetrics"},
         {"id": "R11", "rule": "Patient declines to describe symptoms, or nothing clear after the clarifying questions",
@@ -102,6 +116,10 @@ def scoring_rules_doc() -> list[dict]:
         {"id": "R12", "rule": "LLM unavailable (keyword fallback): green answers", "value":
          f"raised to yellow ({CAUTIOUS_FLOOR['green']}): no self-care-only answer without the LLM"},
         {"id": "R13", "rule": "Under 16 years", "value": "routed to pediatrics"},
+        {"id": "R15", "rule": "Medicine suggested in self-care advice (data/knowledge/medication_safety.json)",
+         "value": "left out, with 'ask a pharmacist or doctor', when the record shows an allergy to it, liver disease "
+                  "(paracetamol) or that it is already taken; with a caution when there is no record; never in an "
+                  "emergency"},
         {"id": "R14", "rule": "What each band does", "value":
          "green: self-care advice; yellow: routine appointment; orange: same-day appointment + clinician "
          "review; red: call 123 + page on-call"},

@@ -18,6 +18,7 @@ from apps.agents.base import Agent
 from apps.agents.shared import prompts
 from apps.agents.shared.config import get_settings
 from apps.agents.shared.guardrails import RedFlagDetector, get_detector
+from apps.agents.shared.medication import medication_text
 from apps.agents.shared.schemas import (
     Band,
     Chunk,
@@ -30,7 +31,7 @@ from apps.agents.shared.schemas import (
     TriageOutput,
     score_to_band,
 )
-from apps.agents.shared.scoring import score_risk
+from apps.agents.shared.scoring import rule_red_flags, score_risk
 from apps.rag.retriever import GENERAL_CHUNK_ID, ProtocolRetriever
 
 Extractor = Callable[[list[Message]], Awaitable[SymptomSet]]
@@ -136,6 +137,9 @@ class TriageAgent(Agent):
             "agent": self.name, "ts": datetime.now(UTC).isoformat(),
             "next_action": out.next_action, "band": out.band, "risk_score": out.risk_score,
             "red_flags": out.red_flags, "cited_chunks": out.cited_chunks,
+            # what was understood (structured, no message text), for the clinician review queue
+            "symptoms": [s.model_dump(include={"name", "severity", "duration_hours"}) for s in extracted.symptoms],
+            "age": extracted.age, "pregnant": extracted.pregnant,
             "extractor": None if extracted == SymptomSet() and out.red_flags else self.extractor_name,
             "reason": out.reasoning_trace,
         })
@@ -152,7 +156,8 @@ class TriageAgent(Agent):
 
         # 1. Hard override: red flags -------------------------------------
         red_flags = _unique(guard.red_flags + [f for f in extracted.red_flags
-                                               if f in self.detector.red_flag_ids])
+                                               if f in self.detector.red_flag_ids]
+                            + rule_red_flags({s.name for s in extracted.symptoms}, extracted.age_months))
         if red_flags:
             chunks = [c for c in (self.retriever.get_by_symptom(f) for f in red_flags) if c]
             return self._build(
@@ -212,7 +217,7 @@ class TriageAgent(Agent):
                                questions=missing, trace=f"provisional: {trace}", specialty=specialty)
 
         return self._build(score=result.score, action=BAND_TO_ACTION[result.band],
-                           chunks=chunks, trace=trace, specialty=specialty)
+                           chunks=chunks, trace=trace, specialty=specialty, profile=profile)
 
     @staticmethod
     def _specialty(chunks: list[Chunk], age: int | None, extracted: SymptomSet) -> str:
@@ -228,15 +233,20 @@ class TriageAgent(Agent):
     @staticmethod
     def _build(*, score: float, action: NextAction, chunks: list[Chunk], trace: str,
                red_flags: list[str] | None = None, questions: list[str] | None = None,
-               review: bool = False, specialty: str | None = None) -> TriageOutput:
+               review: bool = False, specialty: str | None = None,
+               profile: HistoryOutput | None = None) -> TriageOutput:
         band = "red" if red_flags else score_to_band(score)
         primary = chunks[0] if chunks else None
         texts = {}
+        withheld = None
         for lang in ("en", "ar"):
             if action == "need_more_info":
                 body = " ".join(prompts.CLARIFYING_QUESTIONS[q][lang] for q in questions or ["symptoms"])
             else:
                 advice = getattr(primary, f"advice_{lang}", "") if primary else ""
+                if action in ("self_care", "schedule_routine", "schedule_urgent"):
+                    med, withheld = medication_text(primary, profile, lang)
+                    advice = f"{advice} {med}".strip()
                 if action == "escalate_emergency" and not advice:
                     advice = prompts.EMERGENCY_FALLBACK[lang]
                 body = prompts.ACTION_TEMPLATES[action][lang].format(advice=advice).strip()
@@ -249,6 +259,7 @@ class TriageAgent(Agent):
             explanation_en=texts["en"], explanation_ar=texts["ar"],
             asked_questions=questions or [],
             cited_chunks=_unique([c.chunk_id for c in chunks]),
-            requires_clinician_review=review, reasoning_trace=trace,
+            requires_clinician_review=review,
+            reasoning_trace=f"{trace}; medicine suggestion withheld ({withheld})" if withheld else trace,
             suggested_specialty=specialty,
         )

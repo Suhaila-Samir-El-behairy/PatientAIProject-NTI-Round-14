@@ -109,3 +109,6 @@ dialog input { margin-top: 6px; }
 a.button-link { text-decoration: none; border-radius: 8px; padding: 8px 14px; border: 1px solid var(--line); color: var(--ink); }
 details summary { cursor: pointer; color: var(--muted); }
 #confirm-extra select { padding: 8px; border-radius: 8px; border: 1px solid var(--line); font: inherit; }
+.page.review { border-inline-start-color: var(--orange); }
+.page.review.late { border-inline-start-color: var(--red); }
+textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; resize: vertical; min-width: 0; }

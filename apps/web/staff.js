@@ -6,8 +6,10 @@
 const TOKEN_KEY = "patientai.staffToken";
 const POLL_MS = 5000;
 const SLA_S = 30;
+const REVIEW_POLL_MS = 15000;
 const TABS = [
   { id: "pages", label: "Emergency pages", perm: "pages:read" },
+  { id: "reviews", label: "Needs review", perm: "reviews:manage" },
   { id: "sessions", label: "Sessions", perm: "sessions:read" },
   { id: "patients", label: "Patient rights", perm: "patients:rights" },
   { id: "staff", label: "Staff", perm: "staff:read" },
@@ -16,7 +18,8 @@ const TABS = [
 ];
 
 const $ = (id) => document.getElementById(id);
-const state = { me: null, tab: null, pages: [], pagesKey: "", ackChoice: {}, pollTimer: null, tickTimer: null };
+const state = { me: null, tab: null, pages: [], pagesKey: "", ackChoice: {}, pollTimer: null, tickTimer: null,
+                reviews: [], reviewsKey: "", reviewNotes: {}, reviewTimer: null };
 
 // ------------------------------------------------------------------ helpers
 function el(tag, props = {}, ...children) {
@@ -25,6 +28,7 @@ function el(tag, props = {}, ...children) {
     if (v === undefined || v === null || v === false) continue;
     if (k === "class") node.className = v;
     else if (k === "text") node.textContent = v;
+    else if (k === "value") node.value = v;
     else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
     else if (k in node && typeof v !== "string") node[k] = v;
     else node.setAttribute(k, v === true ? "" : v);
@@ -110,7 +114,9 @@ function signOut(message = "") {
   state.me = null;
   clearInterval(state.pollTimer);
   clearInterval(state.tickTimer);
+  clearInterval(state.reviewTimer);
   state.pages = []; state.pagesKey = ""; state.ackChoice = {};
+  state.reviews = []; state.reviewsKey = ""; state.reviewNotes = {};
   $("flash").hidden = true;
   $("patient-result").replaceChildren();
   $("trace").replaceChildren(el("p", { class: "muted", text: "Select a session to see its decision trace." }));
@@ -136,7 +142,8 @@ function showApp() {
   for (const t of visible) {
     nav.append(el("button", { type: "button", role: "tab", id: `tab-${t.id}`, "aria-controls": `panel-${t.id}`,
                               onclick: () => selectTab(t.id) },
-                  t.label, t.id === "pages" ? el("span", { class: "count", id: "open-count", hidden: true }) : null));
+                  t.label, t.id === "pages" ? el("span", { class: "count", id: "open-count", hidden: true })
+                    : t.id === "reviews" ? el("span", { class: "count", id: "review-count", hidden: true }) : null));
   }
   if (!visible.length) { flash("Your role has no staff views.", true); return; }
   selectTab(visible[0].id);
@@ -144,6 +151,10 @@ function showApp() {
     refreshPages();
     state.pollTimer = setInterval(refreshPages, POLL_MS);
     state.tickTimer = setInterval(tickElapsed, 1000);
+  }
+  if (can("reviews:manage")) {
+    refreshReviews();
+    state.reviewTimer = setInterval(refreshReviews, REVIEW_POLL_MS);
   }
 }
 
@@ -280,6 +291,105 @@ function tickElapsed() {
     node.textContent = `${fmtDuration(s)} waiting (target ${SLA_S}s)`;
     node.classList.toggle("late", s > SLA_S);
   }
+}
+
+// ------------------------------------------------------------------ clinician review queue
+const OUTCOMES = { agree: "Agree with the plan", called_patient: "Called the patient", changed_plan: "Changed the plan" };
+
+async function refreshReviews() {
+  try {
+    const status = $("reviews-done").checked ? "done" : "pending";
+    const [rows, pending] = await Promise.all([
+      api(`/admin/reviews?status=${status}`),
+      status === "pending" ? null : api("/admin/reviews?status=pending"),
+    ]);
+    const open = (pending || rows).length;
+    const badge = $("review-count");
+    if (badge) { badge.textContent = String(open); badge.hidden = open === 0; }
+    $("reviews-updated").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+    const key = status + JSON.stringify(rows.map((r) => [r.session_id, r.minutes_waiting, r.late, r.review]));
+    if (key === state.reviewsKey) return;
+    state.reviewsKey = key;
+    state.reviews = rows;
+    renderReviews();
+  } catch (err) {
+    if (state.me) $("reviews-updated").textContent = explain(err);
+  }
+}
+
+function symptomLine(s) {
+  const bits = [s.name.replaceAll("_", " ")];
+  if (s.severity !== null && s.severity !== undefined) bits.push(`severity ${s.severity}/10`);
+  if (s.duration_hours !== null && s.duration_hours !== undefined) bits.push(fmtHours(s.duration_hours));
+  return bits.join(" · ");
+}
+
+function fmtHours(h) {
+  return h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`;
+}
+
+function renderReviews() {
+  const box = $("reviews-list");
+  box.replaceChildren();
+  if (!state.reviews.length) {
+    box.append(el("div", { class: "card empty", text: $("reviews-done").checked
+      ? "No reviews recorded yet." : "Nothing waiting. Orange and unclear triage results appear here." }));
+    return;
+  }
+  for (const r of state.reviews) box.append(reviewCard(r));
+}
+
+function reviewCard(r) {
+  const facts = el("dl", { class: "sbar" });
+  const add = (k, v) => { if (v !== null && v !== undefined && v !== "") facts.append(el("dt", { text: k }), el("dd", { text: v })); };
+  add("Symptoms", (r.symptoms || []).map(symptomLine).join("; ") || "not clear from the conversation");
+  add("Age", r.age);
+  add("Pregnant", r.pregnant ? "yes" : null);
+  add("Conditions", (r.conditions || []).join(", "));
+  add("Why", r.why);
+  add("Clinic", r.specialty ? r.specialty.replaceAll("_", " ") : null);
+  add("Appointment", r.appointment ? `${r.appointment.appointment_id} · ${fmtTime(r.appointment.start)}` : "none booked");
+  add("Patient", r.patient_id || "not identified");
+
+  const card = el("article", { class: `card page review${r.late ? " late" : ""}`, "aria-label": `Review ${r.session_id}` },
+    el("div", { class: "page-head" },
+      bandChip(r.band),
+      el("strong", { text: r.next_action.replaceAll("_", " ") }),
+      el("span", { class: "muted", text: `${r.channel} · ${fmtTime(r.flagged_at)}` }),
+      r.review ? null : el("span", { class: `elapsed${r.late ? " late" : ""}`,
+                                     text: `${fmtDuration(r.minutes_waiting * 60)} waiting (target ${r.target_minutes} min)` })),
+    facts,
+    r.patient_phone ? el("div", {}, el("strong", { text: "Call: " }), el("a", { href: `tel:${r.patient_phone}`, text: r.patient_phone }),
+                         r.phone_verified ? null : el("span", { class: "muted small", text: " (not verified)" })) : null);
+
+  if (r.review) {
+    card.append(el("div", { class: "small", text:
+      `${OUTCOMES[r.review.outcome] || r.review.outcome} · ${r.review.by} · ${fmtTime(r.review.at)}` +
+      (r.review.note ? ` · "${r.review.note}"` : "") }));
+    return card;
+  }
+  const note = el("textarea", { rows: 2, maxlength: 500, placeholder: "Note (optional, max 500 characters)",
+                                "aria-label": "Review note", value: state.reviewNotes[r.session_id] || "",
+                                oninput: (e) => { state.reviewNotes[r.session_id] = e.target.value; } });
+  const buttons = el("div", { class: "ack" }, Object.entries(OUTCOMES).map(([value, label]) =>
+    el("button", { type: "button", class: value === "agree" ? "primary" : "ghost", text: label,
+                   onclick: (e) => closeReview(r, value, note.value, e.target) })));
+  card.append(note, buttons);
+  return card;
+}
+
+async function closeReview(r, outcome, note, button) {
+  for (const b of button.parentElement.querySelectorAll("button")) b.disabled = true;
+  try {
+    await api(`/admin/reviews/${encodeURIComponent(r.session_id)}`, { method: "POST", body: { outcome, note } });
+    delete state.reviewNotes[r.session_id];
+    flash(`Review recorded: ${OUTCOMES[outcome]}.`);
+  } catch (err) {
+    flash(explain(err), true);
+    for (const b of button.parentElement.querySelectorAll("button")) b.disabled = false;
+  }
+  state.reviewsKey = "";
+  refreshReviews();
 }
 
 // ------------------------------------------------------------------ sessions
@@ -468,6 +578,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   $("signout").addEventListener("click", () => signOut());
   $("pages-all").addEventListener("change", renderPages);
+  $("reviews-done").addEventListener("change", () => { state.reviewsKey = ""; refreshReviews(); });
   $("sessions-active").addEventListener("change", loadSessions);
   $("sessions-refresh").addEventListener("click", loadSessions);
   $("sms-refresh").addEventListener("click", loadSms);
