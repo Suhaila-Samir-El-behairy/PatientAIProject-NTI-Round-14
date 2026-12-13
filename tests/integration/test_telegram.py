@@ -192,16 +192,32 @@ async def test_duplicate_updates_are_handled_once(bot):
     assert len(b.api.calls) == n
 
 
-async def test_voice_note_is_heard_answered_and_spoken(bot):
-    piper = FakePiper()
-    b = bot(heard=[("عندي سخونية من يومين", 0.9)], tts=piper)
+async def test_voice_note_is_heard_and_answered(bot):
+    b = bot(heard=[("عندي سخونية من يومين", 0.9)])
     await b.handle_update(voice())
     texts = b.api.texts()
     assert texts[0].startswith("🎙️") and "سخونية" in texts[0]
-    assert len(texts) >= 2 and piper.spoken
+    assert len(texts) >= 2
+    assert session(b).patient.language == "ar-EG"
+
+
+async def test_voice_note_gets_a_spoken_reply(bot):
+    pytest.importorskip("av")
+    piper = FakePiper()
+    b = bot(heard=[("عندي سخونية من يومين", 0.9)], tts=piper)
+    await b.handle_update(voice())
+    assert piper.spoken
     chat, ogg = b.api.voices[0]
     assert chat == ME and ogg[:4] == b"OggS"            # converted for sendVoice
-    assert session(b).patient.language == "ar-EG"
+
+
+async def test_no_spoken_reply_without_pyav(bot, monkeypatch):
+    real = tg.importlib.util.find_spec
+    monkeypatch.setattr(tg.importlib.util, "find_spec", lambda name: None if name == "av" else real(name))
+    b = bot(heard=[("fever for two days", 0.9)], tts=FakePiper())
+    assert b.synthesizer is None
+    await b.handle_update(voice())
+    assert len(b.api.texts()) >= 2 and b.api.voices == []
 
 
 async def test_text_message_gets_no_spoken_reply(bot):

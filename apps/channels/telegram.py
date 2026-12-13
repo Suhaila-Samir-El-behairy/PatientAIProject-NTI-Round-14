@@ -18,6 +18,7 @@ Rules:
 """
 from __future__ import annotations
 
+import importlib.util
 import io
 import logging
 import re
@@ -190,6 +191,9 @@ class TelegramChannel:
         self.detector = detector
         self.transcriber = transcriber
         self.synthesizer = synthesizer
+        if synthesizer is not None and importlib.util.find_spec("av") is None:
+            log.warning("telegram: PyAV is not installed (pip install '.[voice-local]'); no spoken replies")
+            self.synthesizer = None
         self.min_confidence = min_confidence
         self.demo_outbox = demo_outbox
         self.max_voice_bytes = max_voice_bytes
