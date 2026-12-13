@@ -1155,12 +1155,20 @@ lives in `apps/channels/chat_apps.py`.
     booking number. It leaves out the doctor, specialty and symptoms, since a specialty can reveal a condition.
     A failed send is retried up to 3 times, then marked failed. A reminder still waiting when the appointment
     starts (the server was down) is marked missed.
-  - *Answers.* The quick-reply buttons carry `remind:confirm:<id>` and `remind:cancel:<id>`. They are checked
-    against the number the reminder went to. Cancel calls `cancel_slot`, so the slot returns to the pool, and it
-    is audited (`appointment_cancelled`).
+  - *Answers.* The quick-reply buttons carry `remind:confirm:<id>`, `remind:change:<id>` and
+    `remind:cancel:<id>`. They are checked against the number the reminder went to. Cancel calls `cancel_slot`, so
+    the slot returns to the pool, and it is audited (`appointment_cancelled`).
+  - *Changing the time* (`ReminderService.new_times` / `move`, shared with SMS). Change finds up to 3 free slots in
+    the same specialty from `SLOT_LEAD_MINUTES` ahead to 14 days ahead, holds them for 30 minutes for
+    `reschedule:<id>` (the calendar's existing hold, so other patients are not offered them) and saves the offer
+    in `Appointment.reminder["reschedule"]`. On WhatsApp the options come as buttons `remind:move:<id>:<n>`. A
+    choice books the new slot first and only then cancels the old one, so a failure never leaves the patient
+    without a booking; a slot taken meanwhile, or a choice after 30 minutes, asks the patient to start again. The
+    reminder moves to the new booking (`moved_from` / `moved_to`); if the new time is already inside the reminder
+    window, the reply is the reminder and no second one is sent. Audited as `appointment_rescheduled`.
   - *Templates.* `scripts/whatsapp_templates.py` shows, submits and checks the template (Arabic and English).
     Nothing is sent until Meta approves it and `WHATSAPP_REMINDERS` is on. The metric
-    `patientai_reminders_total{channel,result}` counts sent, failed, missed, confirmed and cancelled, for
+    `patientai_reminders_total{channel,result}` counts sent, failed, missed, confirmed, rescheduled and cancelled, for
     WhatsApp and SMS.
 - **SMS reminders for the other channels** (`SMS_REMINDERS=true`, the same `ReminderService`):
   - *Opt-in.* The orchestrator has a `reminder` step. After a booking on chat, web voice, a phone call, Telegram
@@ -1168,14 +1176,17 @@ lives in `apps/channels/chat_apps.py`.
     phone is known, the reminder would not already be due, and none was chosen yet. Yes turns it on; no, or two
     unclear answers, turns it off; then the session closes as before. A red flag or "human please" still wins at
     this step. WhatsApp sessions are never asked: they get the WhatsApp offer.
-  - *Sending.* The same loop sends `Reminder <hospital>: appointment <when>, <place>. Reply CONFIRM <id> or
-    CANCEL <id>` (Arabic: `ابعت «تأكيد <id>» أو «الغاء <id>»`) through the `MessageSender`. If it would be over 2 segments, the place is
+  - *Sending.* The same loop sends `Reminder <hospital>: appointment <when>, <place>. Reply CONFIRM, CHANGE or
+    CANCEL followed by <id>` (Arabic: `ابعت «تأكيد» أو «تغيير» أو «الغاء» وبعدها <id>`) through the `MessageSender`. If it would be over 2 segments, the place is
     dropped. No doctor, specialty or symptoms.
   - *Answers.* `SmsChannel` checks each inbound SMS for a reply word and a booking number before the
     conversation: `CONFIRM` / `YES` / `OK` / `تأكيد` / `اكد` confirm, `CANCEL` / `STOP` / `الغاء` cancel. The
     number is required, so a plain "yes" in an SMS conversation is never taken for a reply. Only the number the
     reminder is for can answer; anyone else is told the booking is not active. A confirmed visit can still be
     cancelled. Both are audited (`appointment_confirmed`, `appointment_cancelled`) and counted in the metric.
+    `CHANGE` / `MOVE` / `RESCHEDULE` / `تغيير` start a change of time (as on WhatsApp, above). The pick is a bare
+    `1`-`3`, so it is only taken as one if the sender was offered times (up to a day ago: a late pick is told the
+    times lapsed) and has no SMS conversation open, where a number may answer the assistant's question.
 - **The token.** It is sent only in the Authorization header. Errors carry Meta's error code and message, never
   the token, and the log formatter masks anything shaped like a Meta access token.
 

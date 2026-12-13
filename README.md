@@ -36,13 +36,13 @@ on a CPU; no paid service is used. Recorded with Chromium playing a recording as
   - **Browser voice page** (`/voice-web`): hold to talk in Arabic or English; Whisper hears you and Piper answers,
     free and on a CPU.
   - **WhatsApp** (Meta WhatsApp Cloud API): text and voice notes, Yes/No and slot buttons; the patient's WhatsApp
-    number opens their file without an SMS code. Opt-in appointment reminders with Confirm / Cancel buttons.
+    number opens their file without an SMS code. Opt-in appointment reminders with Confirm / Change time / Cancel buttons.
     Needs a WhatsApp Business app; Meta charges per message.
   - **Telegram bot**: text and voice notes, one-tap phone sharing, buttons for consent and appointment slots. Free
     (needs a bot token).
   - **Phone calls and SMS** through Twilio (paid account), with a call simulator for trying it without a phone.
   - **SMS reminders** for bookings made on any channel but WhatsApp: asked after booking, sent before the visit,
-    confirmed or cancelled by replying `CONFIRM <ref>` or `CANCEL <ref>`.
+    confirmed, moved or cancelled by replying `CONFIRM`, `CHANGE` or `CANCEL` and the booking number.
   - **Speech engines** (`apps/channels/speech.py`): Whisper (free, offline) for speech-to-text; Piper (free,
     offline; its only Arabic voice is Jordanian), edge-tts (free, online, Egyptian-Arabic voices; an unofficial
     endpoint, so demos only) and ElevenLabs (paid) for text-to-speech. Install the free ones with
@@ -165,8 +165,10 @@ voice note (Piper). Send `/new` to start over. Every webhook is checked against 
 **Appointment reminders.** After a booking made on WhatsApp, the patient is asked whether they want a reminder.
 Only those who tap **Remind me** get one, as WhatsApp's business policy requires. The reminder is sent
 `REMINDER_HOURS_BEFORE` hours (default 24) before the visit. It shows the day and time, the place and the
-booking number, but no doctor, clinic type or symptoms. It has two buttons: **I'll be there** and **Cancel
-appointment**, and cancelling frees the slot for someone else. A reminder is sent outside WhatsApp's 24-hour reply
+booking number, but no doctor, clinic type or symptoms. It has three buttons: **I'll be there**, **Change time**
+and **Cancel appointment**. Cancelling frees the slot for someone else. **Change time** shows up to three other
+free times in the same clinic type over the next two weeks, held for 30 minutes; tapping one books it and only then
+cancels the old booking, and the reminder moves to the new time. A reminder is sent outside WhatsApp's 24-hour reply
 window, so it must use a message template that Meta has approved:
 
 1. Set `WHATSAPP_BUSINESS_ACCOUNT_ID` (WhatsApp Manager → Account tools), then submit the template in
@@ -175,6 +177,10 @@ window, so it must use a message template that Meta has approved:
 2. Run `python scripts/whatsapp_templates.py status` until both languages say `APPROVED`.
 3. Set `WHATSAPP_REMINDERS=true` and restart.
 
+If you submitted the older two-button version of the template, it has to be changed in WhatsApp Manager (add the
+**Change time** button, in the middle) and approved again, or submitted under a new name set in
+`WHATSAPP_REMINDER_TEMPLATE`. A two-button template rejects the three buttons the server sends.
+
 ### SMS reminders (any channel)
 
 Patients who book on the web chat, the browser voice page, a phone call, Telegram or by SMS can get an SMS reminder.
@@ -182,8 +188,10 @@ Set `SMS_REMINDERS=true`. After the booking the assistant asks "Would you like a
 appointment?" (spoken on calls). Only a yes gets one. The SMS goes to the patient's phone `REMINDER_HOURS_BEFORE`
 hours before the visit, in their language, and holds the hospital, the day and time, the place and the booking
 number, within 2 SMS segments. It never names the doctor, the clinic type or symptoms. The patient replies from
-the same number: `CONFIRM A00012` (or `تأكيد A00012`) to confirm, or `CANCEL A00012` (or `الغاء A00012`) to cancel
-and free the slot. WhatsApp bookings get the
+the same number: `CONFIRM A00012` (or `تأكيد A00012`) to confirm, `CANCEL A00012` (or `الغاء A00012`) to cancel
+and free the slot, or `CHANGE A00012` (or `تغيير A00012`) for up to three other times, held for 30 minutes. Replying
+`1`, `2` or `3` then moves the booking (if an SMS conversation with the assistant is open, the number goes to that
+conversation instead). WhatsApp bookings get the
 WhatsApp reminder above instead. Reminders go through the same sender as booking confirmations: Twilio when it is
 configured, otherwise the in-memory outbox (`GET /admin/sms/outbox`).
 

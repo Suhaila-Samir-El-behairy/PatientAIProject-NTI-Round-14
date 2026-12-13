@@ -324,7 +324,7 @@ class WhatsAppChannel:
         await self._send_buttons(wa_id, self.reminders.offer_text(lang), OFFER_BUTTONS[lang], lang,
                                  ids=[f"remind:yes:{appointment_id}", f"remind:no:{appointment_id}"])
 
-    async def _reminder_action(self, wa_id: str, action: str, appointment_id: str) -> None:
+    async def _reminder_action(self, wa_id: str, action: str, appointment_id: str, choice: int = 0) -> None:
         state = self._state(wa_id)
         lang = state.patient.language if state else None
         if self.reminders is None:
@@ -334,6 +334,14 @@ class WhatsAppChannel:
             booked_here = bool(state and state.scheduling and state.scheduling.appointment_id == appointment_id)
             reply = (self.reminders.choose(appointment_id, wa_id, lang or "ar-EG", want=action == "yes")
                      if booked_here else INACTIVE[lang_key(lang)])
+        elif action == "change":                 # "Change time" on the reminder: up to 3 held times
+            reply, n = self.reminders.new_times(appointment_id, wa_id, fallback_language=lang)
+            if n:
+                await self._send_buttons(wa_id, reply, [str(i) for i in range(1, n + 1)], lang_key(lang),
+                                         ids=[f"remind:move:{appointment_id}:{i}" for i in range(1, n + 1)])
+                return
+        elif action == "move":
+            reply = self.reminders.move(appointment_id, wa_id, choice, fallback_language=lang)
         else:
             reply = self.reminders.answer(appointment_id, wa_id, action, fallback_language=lang)
         await self._send_text(wa_id, reply)

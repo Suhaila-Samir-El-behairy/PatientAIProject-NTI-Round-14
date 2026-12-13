@@ -5,10 +5,11 @@ Two channels, one service:
 - **WhatsApp** (bookings made in a WhatsApp chat). Messages sent outside WhatsApp's 24-hour reply
   window must use a Meta-approved template (``data/whatsapp/appointment_reminder.json``). The
   opt-in is two buttons right after the booking; the template's quick-reply buttons carry
-  ``remind:confirm:<id>`` and ``remind:cancel:<id>``.
+  ``remind:confirm:<id>``, ``remind:change:<id>`` and ``remind:cancel:<id>``.
 - **SMS** (bookings made by web chat, phone, SMS, the browser voice page or Telegram). After the
   booking the assistant asks "Would you like an SMS reminder?" (``Orchestrator``, step
-  ``reminder``). The SMS ends with "reply CONFIRM <id> or CANCEL <id>" (Arabic: تأكيد / الغاء);
+  ``reminder``). The SMS ends with "reply CONFIRM, CHANGE or CANCEL followed by <id>"
+  (Arabic: تأكيد / تغيير / الغاء);
   ``SmsChannel`` passes such a reply here (``parse_sms_command``) before the conversation sees it.
 
 Rules for both:
@@ -20,8 +21,12 @@ Rules for both:
 3. **Sending.** ``run`` checks every few minutes for opted-in appointments starting within
    ``hours_before`` hours. A failed send is retried up to 3 times. An appointment that already
    started is marked missed.
-4. **Answers.** Only the number the reminder went to can confirm or cancel. Cancel frees the slot for
-   someone else and is audited.
+4. **Answers.** Only the number the reminder went to can confirm, change or cancel. Cancel frees the
+   slot for someone else and is audited.
+5. **Changing the time.** "Change" holds up to 3 free times in the same specialty within the next
+   two weeks for 30 minutes and lists them; the patient picks one (a "1"-"3" SMS, or a button). Only
+   then is the new time booked and the old one cancelled, so the patient is never left without a
+   booking. The reminder moves to the new booking.
 
 Runs in the API process (one process only, like the pager watchdog).
 """
@@ -38,7 +43,7 @@ from typing import Literal
 
 from apps.agents.shared.audit import AuditLog
 from apps.agents.shared.backends import CalendarBackend
-from apps.agents.shared.calendar import Appointment
+from apps.agents.shared.calendar import Appointment, SlotUnavailableError
 from apps.agents.shared.prompts import format_when
 from apps.channels.chat_apps import lang_key
 from apps.channels.messaging import MessageSender, sms_segments, to_e164
@@ -48,20 +53,24 @@ log = logging.getLogger(__name__)
 TEMPLATE_PATH = Path("data/whatsapp/appointment_reminder.json")
 OFFER_MARGIN = timedelta(hours=1)     # no offer if the reminder would be due within the hour (or the lead)
 SendTemplate = Callable[[str, str, str, list], Awaitable[object]]
-Action = Literal["yes", "no", "confirm", "cancel"]
+Action = Literal["yes", "no", "confirm", "cancel", "change", "move"]
 Channel = Literal["whatsapp", "sms"]
 MAX_SMS_SEGMENTS = 2
 _SMS_WORDS: dict[str, tuple[str, ...]] = {
     "confirm": ("confirm", "yes", "ok", "تأكيد", "تاكيد", "أكد", "اكد"),
     "cancel": ("cancel", "stop", "الغاء", "إلغاء", "الغي", "إلغي"),
+    "change": ("change", "move", "reschedule", "تغيير", "تغير", "غير", "غيّر"),
 }
+_SMS_CHOICE = re.compile(r"^\s*([1-3١-٣])\s*[.)]?\s*$")
+RESCHEDULE_DAYS = 14                  # new times are offered from the next two weeks
+RESCHEDULE_HOLD = timedelta(minutes=30)   # and kept for the patient this long
 _SMS_COMMAND = re.compile(
     r"^\s*[«\"']?\s*(" + "|".join(w for ws in _SMS_WORDS.values() for w in ws)
     + r")\s+([A-Za-z]\d{3,8})\s*[»\"']?\s*[.!]?\s*$", re.IGNORECASE)
 
 SMS_REMINDER = {
-    "en": "Reminder {hospital}: appointment {when}{place}. Reply CONFIRM {ref} or CANCEL {ref}",
-    "ar": "تذكير {hospital}: ميعادك {when}{place}. ابعت «تأكيد {ref}» أو «الغاء {ref}»",
+    "en": "Reminder {hospital}: appointment {when}{place}. Reply CONFIRM, CHANGE or CANCEL followed by {ref}",
+    "ar": "تذكير {hospital}: ميعادك {when}{place}. ابعت «تأكيد» أو «تغيير» أو «الغاء» وبعدها {ref}",
 }
 
 OFFER = {
@@ -76,6 +85,36 @@ CONFIRMED = {"en": "Thank you, see you on {when}. Please come 15 minutes early."
              "ar": "شكرًا، مستنيينك يوم {when}. ياريت تيجي قبل الميعاد بربع ساعة."}
 CANCELLED = {"en": "Your appointment {id} on {when} is cancelled. Write to us any time to book again.",
              "ar": "اتلغى ميعادك رقم {id} يوم {when}. ابعتلنا في أي وقت لو حابب تحجز تاني."}
+NEW_TIMES = {
+    "en": "Other times for appointment {ref}:\n{options}\n{how} Your current appointment stays booked until you choose.",
+    "ar": "مواعيد تانية بدل ميعادك {ref}:\n{options}\n{how} ميعادك الحالي محجوز لحد ما تختار.",
+}
+HOW = {
+    "sms": {"en": "Reply 1, 2 or 3 within 30 minutes.", "ar": "ابعت 1 أو 2 أو 3 خلال نص ساعة."},
+    "whatsapp": {"en": "Tap the number you want within 30 minutes.", "ar": "دوس على رقم الميعاد خلال نص ساعة."},
+}
+NO_TIMES = {
+    "en": ("Sorry, there are no other free times in the next {days} days. Your appointment {ref} on {when} stays "
+           "booked. Please call reception to arrange another time."),
+    "ar": ("للأسف مفيش مواعيد فاضية تانية في الـ {days} يوم الجايين. ميعادك {ref} يوم {when} لسه محجوز. "
+           "ياريت تكلم الاستقبال عشان نرتب ميعاد تاني."),
+}
+MOVED = {
+    "en": "Done. Your appointment is now {when}, {location}. New booking number {new}; {old} is cancelled.",
+    "ar": "تمام، ميعادك بقى يوم {when}، {location}. رقم الحجز الجديد {new}، والحجز {old} اتلغى.",
+}
+EXPIRED = {
+    "sms": {"en": "Those times are no longer held. Reply CHANGE {ref} for new ones.",
+            "ar": "المواعيد دي مبقتش محجوزة ليك. ابعت تغيير {ref} عشان مواعيد جديدة."},
+    "whatsapp": {"en": "Those times are no longer held. Tap Change time on the reminder for new ones.",
+                 "ar": "المواعيد دي مبقتش محجوزة ليك. دوس على تغيير الميعاد في التذكير عشان مواعيد جديدة."},
+}
+TAKEN = {
+    "sms": {"en": "Sorry, that time was just taken. Reply CHANGE {ref} for other times.",
+            "ar": "معلش، الميعاد ده لسه متحجز. ابعت تغيير {ref} عشان مواعيد تانية."},
+    "whatsapp": {"en": "Sorry, that time was just taken. Tap Change time on the reminder for other times.",
+                 "ar": "معلش، الميعاد ده لسه متحجز. دوس على تغيير الميعاد في التذكير عشان مواعيد تانية."},
+}
 INACTIVE = {"en": "This appointment is no longer active. Write to us to book a new one.",
             "ar": "الميعاد ده مبقاش ساري. ابعتلنا لو حابب تحجز ميعاد جديد."}
 
@@ -111,11 +150,21 @@ def parse_sms_command(text: str) -> tuple[Action, str] | None:
     return action, m.group(2).upper()
 
 
-def parse_payload(payload: str) -> tuple[Action, str] | None:
-    """'remind:cancel:A00001' -> ('cancel', 'A00001'); anything else -> None."""
+def parse_sms_choice(text: str) -> int | None:
+    """'2' / '٢' -> 2: the patient's pick from the new times offered (see ``SmsChannel``)."""
+    m = _SMS_CHOICE.match(text or "")
+    return int(m.group(1).translate(str.maketrans("١٢٣", "123"))) if m else None
+
+
+def parse_payload(payload: str) -> tuple[Action, str] | tuple[Action, str, int] | None:
+    """'remind:cancel:A00001' -> ('cancel', 'A00001'); 'remind:move:A00001:2' -> ('move', 'A00001', 2);
+    anything else -> None."""
     parts = (payload or "").split(":")
-    if len(parts) == 3 and parts[0] == "remind" and parts[1] in ("yes", "no", "confirm", "cancel") and parts[2]:
+    if (len(parts) == 3 and parts[0] == "remind" and parts[2]
+            and parts[1] in ("yes", "no", "confirm", "cancel", "change")):
         return parts[1], parts[2]          # type: ignore[return-value]
+    if len(parts) == 4 and parts[:2] == ["remind", "move"] and parts[2] and parts[3] in ("1", "2", "3"):
+        return "move", parts[2], int(parts[3])
     return None
 
 
@@ -123,7 +172,8 @@ class ReminderService:
     def __init__(self, calendar: CalendarBackend, send_template: SendTemplate | None = None, *,
                  sms_sender: MessageSender | None = None, template: str = "appointment_reminder",
                  languages: dict[str, str] | None = None, hours_before: float = 24,
-                 hospital_name: str = "the hospital", audit: AuditLog | None = None, max_attempts: int = 3):
+                 hospital_name: str = "the hospital", audit: AuditLog | None = None, max_attempts: int = 3,
+                 slot_lead_minutes: float = 30):
         self.calendar = calendar
         self.send_template = send_template    # WhatsApp: set when WhatsApp reminders are on
         self.sms_sender = sms_sender          # SMS: set when SMS reminders are on
@@ -133,6 +183,7 @@ class ReminderService:
         self.hospital_name = hospital_name
         self.audit = audit or AuditLog()
         self.max_attempts = max_attempts
+        self.slot_lead = timedelta(minutes=slot_lead_minutes)   # earliest new time, as for a booking
 
     @property
     def channels(self) -> set[str]:
@@ -180,7 +231,7 @@ class ReminderService:
             {"type": "body", "parameters": [{"type": "text", "text": p} for p in params]},
             *({"type": "button", "sub_type": "quick_reply", "index": str(i),
                "parameters": [{"type": "payload", "payload": f"remind:{action}:{appt.appointment_id}"}]}
-              for i, action in enumerate(("confirm", "cancel"))),
+              for i, action in enumerate(("confirm", "change", "cancel"))),
         ]
 
     def sms_text(self, appt: Appointment, lang: str) -> str:
@@ -248,18 +299,25 @@ class ReminderService:
             await asyncio.sleep(interval)
 
     # -- answers to the reminder ------------------------------------------- #
+    def _active(self, appointment_id: str, sender: str, fallback_language: str | None):
+        """(appointment, reminder, language, None) if ``sender`` may answer for this booking,
+        else (None, {}, language, the reply to give)."""
+        appt = self.calendar.get_appointment(appointment_id)
+        r = (appt.reminder or {}) if appt else {}
+        lang = lang_key(r.get("language") or fallback_language)
+        if (appt is None or r.get("to") != sender          # only the number the reminder went to
+                or appt.status != "booked" or appt.slot.start <= self.now()):
+            return None, {}, lang, INACTIVE[lang]
+        return appt, r, lang, None
+
     def answer(self, appointment_id: str, sender: str, action: Literal["confirm", "cancel"],
                fallback_language: str | None = None) -> str:
         """A reply to a reminder. ``sender``: the WhatsApp id, or the SMS sender's phone (01...)."""
         from apps.observability.metrics import REMINDERS
 
-        appt = self.calendar.get_appointment(appointment_id)
-        r = (appt.reminder or {}) if appt else {}
-        lang = lang_key(r.get("language") or fallback_language)
-        if appt is None or r.get("to") != sender:     # only the number the reminder went to
-            return INACTIVE[lang]
-        if appt.status != "booked" or appt.slot.start <= self.now():
-            return INACTIVE[lang]
+        appt, r, lang, refused = self._active(appointment_id, sender, fallback_language)
+        if refused:
+            return refused
         when = format_when(appt.slot.start.astimezone(self.calendar.tz), lang)
         if action == "confirm":
             self.calendar.set_reminder(appointment_id, {**r, "reply": "confirmed",
@@ -269,8 +327,86 @@ class ReminderService:
             REMINDERS.labels(r["channel"], "confirmed").inc()
             return CONFIRMED[lang].format(when=when)
         self.calendar.cancel_slot(appointment_id)
-        self.calendar.set_reminder(appointment_id, {**r, "reply": "cancelled", "replied_at": self.now().isoformat()})
+        self.calendar.release(self._holder(appointment_id))
+        self.calendar.set_reminder(appointment_id, {**_without_offer(r), "reply": "cancelled",
+                                                    "replied_at": self.now().isoformat()})
         self.audit.record(f"patient:{appt.patient_id}", "appointment_cancelled", agent="communication",
                           input={"appointment_id": appointment_id, "via": f"{r['channel']}_reminder"})
         REMINDERS.labels(r["channel"], "cancelled").inc()
         return CANCELLED[lang].format(id=appointment_id, when=when)
+
+    # -- rescheduling ------------------------------------------------------- #
+    @staticmethod
+    def _holder(appointment_id: str) -> str:
+        return f"reschedule:{appointment_id}"
+
+    def new_times(self, appointment_id: str, sender: str,
+                  fallback_language: str | None = None) -> tuple[str, int]:
+        """The patient asked to change the time: hold up to 3 free times in the same specialty and
+        list them. Returns (the reply, the number of options). The booking is not touched yet."""
+        appt, r, lang, refused = self._active(appointment_id, sender, fallback_language)
+        if refused:
+            return refused, 0
+        now, holder = self.now(), self._holder(appointment_id)
+        slots = [s for s in self.calendar.find_slots(appt.slot.specialty, now + self.slot_lead,
+                                                     now + timedelta(days=RESCHEDULE_DAYS), limit=4, holder=holder)
+                 if s.start != appt.slot.start][:3]       # the same time with another doctor is no change
+        if not slots:
+            when = format_when(appt.slot.start.astimezone(self.calendar.tz), lang)
+            return NO_TIMES[lang].format(days=RESCHEDULE_DAYS, ref=appointment_id, when=when), 0
+        self.calendar.hold([s.slot_id for s in slots], holder, minutes=RESCHEDULE_HOLD.total_seconds() / 60)
+        self.calendar.set_reminder(appointment_id, {**r, "reschedule": {
+            "options": [s.slot_id for s in slots], "expires": (now + RESCHEDULE_HOLD).isoformat()}})
+        options = "\n".join(f"{i}. {format_when(s.start.astimezone(self.calendar.tz), lang)}"
+                            for i, s in enumerate(slots, 1))
+        return NEW_TIMES[lang].format(ref=appointment_id, options=options,
+                                      how=HOW[r["channel"]][lang]), len(slots)
+
+    def pending_choice(self, sender: str) -> str | None:
+        """The booking this sender was offered new times for, up to a day after the offer lapsed (so a
+        late "1" is told the times are gone instead of starting a new conversation)."""
+        now = self.now()
+        for appt in self.calendar.upcoming(now, now + timedelta(days=366)):
+            r = appt.reminder or {}
+            offer = r.get("reschedule") or {}
+            if r.get("to") == sender and offer and datetime.fromisoformat(offer["expires"]) > now - timedelta(days=1):
+                return appt.appointment_id
+        return None
+
+    def move(self, appointment_id: str, sender: str, choice: int, fallback_language: str | None = None) -> str:
+        """Book option ``choice`` (1-3) of the times offered, then cancel the old booking. The
+        reminder moves with it."""
+        from apps.observability.metrics import REMINDERS
+
+        appt, r, lang, refused = self._active(appointment_id, sender, fallback_language)
+        if refused:
+            return refused
+        now, holder = self.now(), self._holder(appointment_id)
+        offer = r.get("reschedule") or {}
+        options = offer.get("options") or []
+        if not options or datetime.fromisoformat(offer["expires"]) <= now or not 1 <= choice <= len(options):
+            return EXPIRED[r["channel"]][lang].format(ref=appointment_id)
+        try:
+            new = self.calendar.book_slot(appt.patient_id, options[choice - 1], holder=holder)
+        except SlotUnavailableError:
+            self.calendar.release(holder)
+            self.calendar.set_reminder(appointment_id, _without_offer(r))
+            return TAKEN[r["channel"]][lang].format(ref=appointment_id)
+        self.calendar.release(holder)
+        self.calendar.cancel_slot(appointment_id)
+        self.calendar.set_reminder(appointment_id, {**_without_offer(r), "reply": "rescheduled",
+                                                    "moved_to": new.appointment_id, "replied_at": now.isoformat()})
+        due_later = new.slot.start - now > self.lead
+        self.calendar.set_reminder(new.appointment_id, {
+            "channel": r["channel"], "to": r["to"], "language": lang,
+            "status": "scheduled" if due_later else "off",      # too close: the reply below is the reminder
+            "opted_in_at": r.get("opted_in_at"), "attempts": 0, "moved_from": appointment_id})
+        self.audit.record(f"patient:{appt.patient_id}", "appointment_rescheduled", agent="communication",
+                          input={"from": appointment_id, "to": new.appointment_id, "via": f"{r['channel']}_reminder"})
+        REMINDERS.labels(r["channel"], "rescheduled").inc()
+        return MOVED[lang].format(when=format_when(new.slot.start.astimezone(self.calendar.tz), lang),
+                                  location=new.slot.location, new=new.appointment_id, old=appointment_id)
+
+
+def _without_offer(r: dict) -> dict:
+    return {k: v for k, v in r.items() if k != "reschedule"}

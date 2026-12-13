@@ -204,16 +204,19 @@ speech-to-text does not make Meta resend it. A message id that does arrive twice
 
 Appointment reminders (`WHATSAPP_REMINDERS=true`) need no route of their own. The opt-in after a booking is a
 reply-button message with ids `remind:yes:<appointment_id>` / `remind:no:<appointment_id>`. The reminder is the
-template `appointment_reminder`, whose quick-reply buttons send back `remind:confirm:<id>` / `remind:cancel:<id>`.
-Both arrive at this webhook and are handled without going through the conversation. Only the chat that booked the
-appointment can opt in, and only the number the reminder went to can confirm or cancel. `GET /channels` shows
+template `appointment_reminder`, whose quick-reply buttons send back `remind:confirm:<id>`, `remind:change:<id>`
+and `remind:cancel:<id>`. Change answers with up to three reply buttons `remind:move:<id>:<1-3>`, one per free time.
+All of these arrive at this webhook and are handled without going through the conversation. Only the chat that
+booked the appointment can opt in, and only the number the reminder went to can confirm, change or cancel. `GET /channels` shows
 `reminders: {template, hours_before}` when they are on.
 
 SMS reminders (`SMS_REMINDERS=true`) add no route either. On `/chat` and the other conversation channels, a booking
 can be followed by `awaiting: "reminder"` (answer yes or no). An inbound SMS to `/sms/incoming` of the form
 `CONFIRM <appointment_id>` (also `YES`, `OK`, `تأكيد`, `اكد`) confirms the appointment, and `CANCEL <appointment_id>`
-(also `STOP`, `الغاء`) cancels it, if it comes from the number the reminder is for. Such a reply does not reach the
-conversation. The `sms` entry of `GET /channels` shows `reminders: {hours_before, sent_by, offered_on, replies}`
+(also `STOP`, `الغاء`) cancels it, and `CHANGE <appointment_id>` (also `MOVE`, `RESCHEDULE`, `تغيير`) lists up to
+three other times; a following `1`, `2` or `3` (also `١`-`٣`) from the same number moves the booking, unless an SMS
+conversation from that number is open. All of this only works from the number the reminder is for, and such a
+reply does not reach the conversation. The `sms` entry of `GET /channels` shows `reminders: {hours_before, sent_by, offered_on, replies}`
 when they are on.
 
 Messages understood: text, reply-button taps, voice notes and audio (Whisper), and `/new` (start over),

@@ -77,7 +77,7 @@ async def test_due_reminder_is_a_short_sms_without_clinical_details(setup):
     assert sms["to"] == "+201000000001"
     body = sms["body"]
     assert body.startswith("Reminder Test Hospital: appointment Mon 15 Jun, 9:")
-    assert body.endswith(f"Reply CONFIRM {appt.appointment_id} or CANCEL {appt.appointment_id}")
+    assert body.endswith(f"Reply CONFIRM, CHANGE or CANCEL followed by {appt.appointment_id}")
     assert appt.slot.location in body and sms_segments(body) <= rem.MAX_SMS_SEGMENTS
     assert appt.slot.doctor_name not in body and "fever" not in body.lower()
     assert orch.service.calendar.get_appointment(appt.appointment_id).reminder["status"] == "sent"
@@ -94,7 +94,7 @@ async def test_arabic_offer_and_reminder(setup):
     await orch.service.send_due()
     body = orch.outbox.messages[-1]["body"]
     assert body.startswith("تذكير Test Hospital")
-    assert f"«تأكيد {appt.appointment_id}»" in body and f"«الغاء {appt.appointment_id}»" in body
+    assert body.endswith(f"ابعت «تأكيد» أو «تغيير» أو «الغاء» وبعدها {appt.appointment_id}")
     assert sms_segments(body) <= rem.MAX_SMS_SEGMENTS
 
 
@@ -247,7 +247,7 @@ async def test_long_location_is_dropped_to_stay_within_two_segments(setup):
     fake = replace(appt, slot=replace(appt.slot, location=long_place))
     body = orch.service.sms_text(fake, "ar")
     assert long_place not in body and sms_segments(body) <= rem.MAX_SMS_SEGMENTS
-    assert "، ." not in body and "ميعادك الاثنين" in body and f"«تأكيد {appt.appointment_id}»" in body
+    assert "، ." not in body and "ميعادك الاثنين" in body and body.endswith(appt.appointment_id)
     assert appt.slot.location in orch.service.sms_text(appt, "ar")      # a normal place is kept
 
 

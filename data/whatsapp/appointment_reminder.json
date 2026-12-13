@@ -1,12 +1,13 @@
 {
-  "_note": "WhatsApp message template for appointment reminders, one entry per language. Submit it to Meta with `python scripts/whatsapp_templates.py create`; Meta must approve it before it can be sent. It deliberately holds no doctor, specialty or symptom: only the hospital, the time, the place and the booking number. Body parameters, in order: {{1}} hospital name, {{2}} day and time, {{3}} location, {{4}} booking number. The two quick-reply buttons carry a payload set when the reminder is sent (remind:confirm:<id>, remind:cancel:<id>).",
+  "_note": "WhatsApp message template for appointment reminders, one entry per language. Submit it to Meta with `python scripts/whatsapp_templates.py create`; Meta must approve it before it can be sent. It deliberately holds no doctor, specialty or symptom: only the hospital, the time, the place and the booking number. Body parameters, in order: {{1}} hospital name, {{2}} day and time, {{3}} location, {{4}} booking number. The three quick-reply buttons carry a payload set when the reminder is sent (remind:confirm:<id>, remind:change:<id>, remind:cancel:<id>), in this order.",
   "name": "appointment_reminder",
   "category": "UTILITY",
   "languages": {
     "ar": {
-      "body": "تذكير من {{1}}: عندك ميعاد يوم {{2}} في {{3}}. رقم الحجز {{4}}. لو مش هتقدر تيجي، دوس على إلغاء الميعاد عشان حد تاني ياخده.",
+      "body": "تذكير من {{1}}: عندك ميعاد يوم {{2}} في {{3}}. رقم الحجز {{4}}. لو الميعاد مش مناسب دوس على تغيير الميعاد، ولو مش هتقدر تيجي دوس على إلغاء الميعاد عشان حد تاني ياخده.",
       "buttons": [
         "تأكيد الحضور",
+        "تغيير الميعاد",
         "إلغاء الميعاد"
       ],
       "example": [
@@ -17,9 +18,10 @@
       ]
     },
     "en": {
-      "body": "Reminder from {{1}}: you have an appointment on {{2}} at {{3}}. Booking number {{4}}. If you cannot come, tap Cancel appointment so someone else can have the slot.",
+      "body": "Reminder from {{1}}: you have an appointment on {{2}} at {{3}}. Booking number {{4}}. If the time does not suit you, tap Change time; if you cannot come, tap Cancel appointment so someone else can have the slot.",
       "buttons": [
         "I'll be there",
+        "Change time",
         "Cancel appointment"
       ],
       "example": [

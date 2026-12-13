@@ -11,7 +11,7 @@ from twilio.twiml.messaging_response import MessagingResponse
 
 from apps.agents.shared.parsing import parse_phone
 from apps.channels.conversations import Conversations
-from apps.channels.reminders import ReminderService, parse_sms_command
+from apps.channels.reminders import ReminderService, parse_sms_choice, parse_sms_command
 
 
 class TwilioSmsSender:
@@ -38,11 +38,10 @@ class SmsChannel:
 
     async def handle_inbound(self, from_number: str, body: str, message_sid: str) -> str:
         phone = parse_phone(from_number)
-        command = parse_sms_command(body) if self.reminders and phone else None
-        if command:                       # "CONFIRM A00001" / "CANCEL A00001": a reply to a reminder
+        reply = self._reminder_reply(phone, body or "") if self.reminders and phone else None
+        if reply is not None:             # a reply to a reminder never reaches the conversation
             resp = MessagingResponse()
-            resp.message(self.reminders.answer(command[1], phone, command[0],
-                                               fallback_language="en" if body.strip()[:1].isascii() else "ar"))
+            resp.message(reply)
             return str(resp)
         turn = await self.conversations.by_address(
             "sms", phone or from_number, body or "", new_session_id=f"sms-{message_sid}",
@@ -51,3 +50,25 @@ class SmsChannel:
         for text in turn.texts:
             resp.message(text)
         return str(resp)
+
+    def _reminder_reply(self, phone: str, body: str) -> str | None:
+        """"CONFIRM A00001" / "CHANGE A00001" / "CANCEL A00001", or "1"-"3" to pick one of the new
+        times just offered. ``None``: not about a reminder, so it goes to the conversation."""
+        lang = "en" if body.strip()[:1].isascii() else "ar"
+        command = parse_sms_command(body)
+        if command:
+            action, ref = command
+            if action == "change":
+                return self.reminders.new_times(ref, phone, fallback_language=lang)[0]
+            return self.reminders.answer(ref, phone, action, fallback_language=lang)
+        choice = parse_sms_choice(body)
+        if choice is None or self._in_conversation(phone):    # "1" may answer the conversation's question
+            return None
+        ref = self.reminders.pending_choice(phone)
+        return self.reminders.move(ref, phone, choice, fallback_language=lang) if ref else None
+
+    def _in_conversation(self, phone: str) -> bool:
+        store = self.conversations.store
+        sid = store.get_alias(f"sms:{phone}")
+        state = store.get(sid) if sid else None
+        return state is not None and not state.end_session

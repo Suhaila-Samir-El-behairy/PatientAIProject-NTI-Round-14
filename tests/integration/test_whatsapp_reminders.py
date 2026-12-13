@@ -98,7 +98,9 @@ async def test_reminder_is_sent_once_when_due(setup):
     [t] = templates(c)
     assert t["to"] == AHMED and t["template"]["name"] == "appointment_reminder"
     assert t["template"]["language"] == {"code": "en"}
-    body, confirm, cancel = t["template"]["components"]
+    body, confirm, change, cancel = t["template"]["components"]
+    assert [c["index"] for c in (confirm, change, cancel)] == ["0", "1", "2"]
+    assert change["parameters"][0]["payload"] == f"remind:change:{appt_id}"
     params = [p["text"] for p in body["parameters"]]
     assert params[0] == "Test Hospital" and params[2] == appt.slot.location and params[3] == appt_id
     assert params[1].startswith("Mon 15 Jun, 9:")
@@ -258,16 +260,20 @@ def test_template_file_matches_what_is_sent():
     for lang, spec in t["languages"].items():
         placeholders = sorted(set(re.findall(r"\{\{(\d+)\}\}", spec["body"])))
         assert placeholders == ["1", "2", "3", "4"] and len(spec["example"]) == 4, lang
-        assert len(spec["body"]) <= 1024 and len(spec["buttons"]) == 2
+        assert len(spec["body"]) <= 1024 and len(spec["buttons"]) == 3     # confirm, change, cancel
         assert all(len(b) <= 25 for b in spec["buttons"])           # Meta's quick-reply limit
     defs = rem.meta_definitions(t, {"ar": "ar", "en": "en"})
     assert [d["language"] for d in defs] == ["ar", "en"]
-    assert defs[0]["components"][1]["buttons"][1] == {"type": "QUICK_REPLY", "text": "إلغاء الميعاد"}
+    assert defs[0]["components"][1]["buttons"][1] == {"type": "QUICK_REPLY", "text": "تغيير الميعاد"}
+    assert defs[0]["components"][1]["buttons"][2] == {"type": "QUICK_REPLY", "text": "إلغاء الميعاد"}
 
 
 def test_payload_parsing():
     assert rem.parse_payload("remind:cancel:A00001") == ("cancel", "A00001")
-    for bad in ("", "remind:drop:A1", "remind:cancel:", "other:yes:A1", "remind:yes:A1:x"):
+    assert rem.parse_payload("remind:change:A00001") == ("change", "A00001")
+    assert rem.parse_payload("remind:move:A00001:2") == ("move", "A00001", 2)
+    for bad in ("", "remind:drop:A1", "remind:cancel:", "other:yes:A1", "remind:yes:A1:x",
+                "remind:move:A1", "remind:move:A1:4", "remind:move::1", "remind:change:A1:1"):
         assert rem.parse_payload(bad) is None
 
 

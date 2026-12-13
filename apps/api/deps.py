@@ -103,7 +103,7 @@ def build_services(calendar: CalendarBackend | None = None, store: InMemorySessi
             template=settings.whatsapp_reminder_template,
             languages={"ar": settings.whatsapp_template_language_ar, "en": settings.whatsapp_template_language_en},
             hours_before=settings.reminder_hours_before, hospital_name=settings.pilot_hospital_name,
-            audit=repo.audit)          # WhatsApp attaches its sender in get_whatsapp_channel
+            audit=repo.audit, slot_lead_minutes=settings.slot_lead_minutes)   # WhatsApp adds its sender later
     orchestrator = Orchestrator(
         repo, HistoryAgent(repo, episodes), triage, SchedulingAgent(calendar),
         EscalationAgent(pager, sla_seconds, on_update=store.update_escalation),
