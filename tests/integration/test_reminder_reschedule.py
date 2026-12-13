@@ -201,3 +201,109 @@ async def test_whatsapp_move_from_another_number_or_late(wa_setup):  # noqa: F81
     await c.handle_payload(payload(tap(f"remind:move:{appt_id}:1", "1")))
     assert "Tap Change time on the reminder" in c.api.texts()[-1]
     assert c.calendar.get_appointment(appt_id).status == "booked"
+
+
+# --------------------------------------------------------------------------- #
+# Picking a day (Sunday 14 June, 21:00; general practice is closed on Fridays)
+# --------------------------------------------------------------------------- #
+def offered(ch, appt_id):
+    return [ch.cal.get_slot(s) for s in ch.cal.get_appointment(appt_id).reminder["reschedule"]["options"]]
+
+
+async def test_sms_day_after_the_offer(sms):
+    ch, appt_id = sms
+    await ch.handle_inbound(ME, f"CHANGE {appt_id}", "SM1")
+    twiml = await ch.handle_inbound(ME, "Wednesday", "SM2")
+    assert f"Free times on Wed 17 Jun for appointment {appt_id}" in twiml and "1. Wed 17 Jun" in twiml
+    slots = offered(ch, appt_id)
+    assert len(slots) == 3 and all(s.start.date().isoformat() == "2026-06-17" for s in slots)
+    assert held_by(ch.cal, appt_id) == {s.slot_id for s in slots}  # the earlier three are released
+    assert "Done. Your appointment is now Wed 17 Jun" in await ch.handle_inbound(ME, "1", "SM3")
+    new = ch.cal.get_appointment(ch.cal.get_appointment(appt_id).reminder["moved_to"])
+    assert new.slot.slot_id == slots[0].slot_id
+
+
+async def test_sms_change_and_day_in_one_message(sms):
+    ch, appt_id = sms
+    twiml = await ch.handle_inbound(ME, f"تغيير {appt_id} يوم التلات", "SM1")
+    assert "Free times on Tue 16 Jun" in twiml                     # the reminder's language (English)
+    assert all(s.start.date().isoformat() == "2026-06-16" for s in offered(ch, appt_id))
+    twiml = await ch.handle_inbound(ME, "١٨/٦", "SM2")             # Thursday, as a date in Arabic digits
+    assert "Free times on Thu 18 Jun" in twiml
+
+
+async def test_closed_day_keeps_the_earlier_offer(sms):
+    ch, appt_id = sms
+    await ch.handle_inbound(ME, f"CHANGE {appt_id}", "SM1")
+    before = offered(ch, appt_id)
+    twiml = await ch.handle_inbound(ME, "friday", "SM2")
+    assert "no free times on Fri 19 Jun" in twiml and "stays booked" in twiml and "Reply another day" in twiml
+    assert offered(ch, appt_id) == before
+    assert "Done." in await ch.handle_inbound(ME, "2", "SM3")       # the earlier list still works
+    moved = ch.cal.get_appointment(ch.cal.get_appointment(appt_id).reminder["moved_to"])
+    assert moved.slot.slot_id == before[1].slot_id
+
+
+async def test_today_with_no_time_left(sms):
+    ch, appt_id = sms
+    twiml = await ch.handle_inbound(ME, f"CHANGE {appt_id} today", "SM1")   # 21:00: clinics closed
+    assert "no free times on Sun 14 Jun" in twiml
+
+
+async def test_day_too_far_or_unreadable(sms):
+    ch, appt_id = sms
+    twiml = await ch.handle_inbound(ME, f"CHANGE {appt_id} 30/6", "SM1")
+    assert "Please choose a day from today to Sun 28 Jun" in twiml
+    twiml = await ch.handle_inbound(ME, f"CHANGE {appt_id} when you can", "SM2")
+    assert "couldn't read the day" in twiml
+    assert ch.cal.get_appointment(appt_id).status == "booked"
+
+
+async def test_a_day_without_an_offer_or_in_a_conversation_is_a_normal_message(sms):
+    ch, appt_id = sms
+    await ch.handle_inbound(ME, "tomorrow", "SM1")                   # nothing offered: a conversation
+    assert ch.store.get("sms-SM1") is not None
+    await ch.handle_inbound(ME, f"CHANGE {appt_id}", "SM2")
+    before = offered(ch, appt_id)
+    state = ch.store.get("sms-SM1")
+    state.end_session, state.pending_question = False, "triage"
+    ch.store.save(state)
+    await ch.handle_inbound(ME, "Tuesday", "SM3")                    # answers the open conversation
+    assert offered(ch, appt_id) == before
+    await ch.handle_inbound(SOMEONE, "Tuesday", "SM4")               # another number: its own conversation
+    assert ch.store.get("sms-SM4") is not None
+
+
+async def test_whatsapp_typed_day(wa_setup):  # noqa: F811
+    c = wa_setup()
+    appt_id = await wa_opted_in(c)
+    await c.handle_payload(payload(template_tap(f"remind:change:{appt_id}")))
+    assert "or type another day" in c.api.texts()[-1]
+    from tests.integration.test_whatsapp import message
+    await c.handle_payload(payload(message("Thursday")))
+    offer = c.api.sent[-1]
+    assert offer["type"] == "interactive"
+    assert offer["interactive"]["body"]["text"].startswith(f"Free times on Thu 18 Jun for appointment {appt_id}")
+    ids = [b["reply"]["id"] for b in offer["interactive"]["action"]["buttons"]]
+    await c.handle_payload(payload(tap(ids[0], "1")))
+    assert c.api.texts()[-1].startswith("Done. Your appointment is now Thu 18 Jun")
+    await c.handle_payload(payload(message("friday")))               # offer used up: a normal message
+    assert "no free times" not in c.api.texts()[-1]
+
+
+def test_parse_day():
+    from datetime import date
+    sun = date(2026, 6, 14)
+    cases = {"Tuesday": date(2026, 6, 16), "on tue": date(2026, 6, 16), "next Tuesday": date(2026, 6, 16),
+             "التلات": date(2026, 6, 16), "يوم الأربعاء الجاي": date(2026, 6, 17), "sunday": sun,
+             "tomorrow": date(2026, 6, 15), "بكرة": date(2026, 6, 15), "بعد بكرة": date(2026, 6, 16),
+             "النهارده": sun, "17/6": date(2026, 6, 17), "١٧/٦": date(2026, 6, 17), "17-06-2026": date(2026, 6, 17),
+             "3/1": date(2027, 1, 3)}
+    for text, want in cases.items():
+        assert rem.parse_day(text, sun) == want, text
+    for text in ("", "1", "31/2", "I have a cough", "cancel A00001", "maybe"):
+        assert rem.parse_day(text, sun) is None, text
+    assert rem.format_day(date(2026, 6, 16), "en") == "Tue 16 Jun"
+    assert rem.format_day(date(2026, 6, 16), "ar") == "الثلاثاء 16/6"
+    assert rem.parse_change_day("CHANGE a00001 next Tuesday") == ("A00001", "next Tuesday")
+    assert rem.parse_change_day("CHANGE A00001") is None

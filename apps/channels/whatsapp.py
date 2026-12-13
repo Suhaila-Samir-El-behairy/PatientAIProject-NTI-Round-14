@@ -51,7 +51,7 @@ from apps.channels.chat_apps import (
 )
 from apps.channels.conversations import Conversations
 from apps.channels.messaging import OutboxSender
-from apps.channels.reminders import INACTIVE, OFFER_BUTTONS, ReminderService, parse_payload
+from apps.channels.reminders import INACTIVE, OFFER_BUTTONS, ReminderService, parse_day, parse_payload
 from apps.channels.speech import Synthesizer, Transcriber
 
 log = logging.getLogger(__name__)
@@ -290,6 +290,8 @@ class WhatsAppChannel:
 
         if heard is None:
             await self._mark_read(msg)
+        if not open_session and await self._reminder_day(wa_id, text, lang):
+            return
         # The sender's number is the WhatsApp account's own: vouched for, at the start of a session.
         phone = None if open_session else parse_phone(wa_id)
         booked_before = (state.scheduling.appointment_id
@@ -345,6 +347,22 @@ class WhatsAppChannel:
         else:
             reply = self.reminders.answer(appointment_id, wa_id, action, fallback_language=lang)
         await self._send_text(wa_id, reply)
+
+    async def _reminder_day(self, wa_id: str, text: str, lang: str | None) -> bool:
+        """After "Change time", a typed (or spoken) day lists the free times that day. True if handled."""
+        if self.reminders is None:
+            return False
+        day = parse_day(text, self.reminders.now().astimezone(self.reminders.calendar.tz).date())
+        ref = self.reminders.pending_choice(wa_id) if day else None
+        if not ref:
+            return False
+        reply, n = self.reminders.new_times(ref, wa_id, fallback_language=lang, day=day)
+        if n:
+            await self._send_buttons(wa_id, reply, [str(i) for i in range(1, n + 1)], lang_key(lang),
+                                     ids=[f"remind:move:{ref}:{i}" for i in range(1, n + 1)])
+        else:
+            await self._send_text(wa_id, reply)
+        return True
 
     async def _command(self, wa_id: str, cmd: str) -> None:
         if cmd == "/new":

@@ -1166,6 +1166,12 @@ lives in `apps/channels/chat_apps.py`.
     without a booking; a slot taken meanwhile, or a choice after 30 minutes, asks the patient to start again. The
     reminder moves to the new booking (`moved_from` / `moved_to`); if the new time is already inside the reminder
     window, the reply is the reminder and no second one is sent. Audited as `appointment_rescheduled`.
+  - *Picking a day.* After the list, the patient can name a day instead of a number: a weekday in English or
+    Egyptian Arabic (the next one, today included; "next", "يوم" and "الجاي" are ignored), today / tomorrow /
+    the day after (`النهارده`, `بكرة`, `بعد بكرة`) or a day/month date (`parse_day`). The free times that day
+    replace the offer and its holds. A day with no free time, a day past the 14-day window or an unreadable day
+    leaves the earlier offer as it was and says so. On WhatsApp the day is typed or said in a voice note while no
+    conversation is open; by SMS it can also come in one message (`CHANGE <id> Tuesday`).
   - *Templates.* `scripts/whatsapp_templates.py` shows, submits and checks the template (Arabic and English).
     Nothing is sent until Meta approves it and `WHATSAPP_REMINDERS` is on. The metric
     `patientai_reminders_total{channel,result}` counts sent, failed, missed, confirmed, rescheduled and cancelled, for
