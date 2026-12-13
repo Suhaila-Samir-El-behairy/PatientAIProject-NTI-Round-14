@@ -300,7 +300,7 @@ class TelegramChannel:
         if pending == "phone":
             return {"keyboard": [[{"text": SHARE_PHONE[lang], "request_contact": True}]],
                     "resize_keyboard": True, "one_time_keyboard": True}
-        if pending == "consent":
+        if pending in ("consent", "reminder"):
             return {"keyboard": [[{"text": t} for t in YES_NO[lang]]],
                     "resize_keyboard": True, "one_time_keyboard": True}
         return {"remove_keyboard": True}

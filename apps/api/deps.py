@@ -22,6 +22,7 @@ from apps.agents.triage import TriageAgent
 from apps.channels.conversations import Conversations
 from apps.channels.messaging import MessageSender, OutboxSender
 from apps.channels.registry import get_message_sender
+from apps.channels.reminders import ReminderService
 from apps.channels.speech import (
     AudioCache,
     Synthesizer,
@@ -53,6 +54,7 @@ class Services:
     voice: VoiceChannel
     sms: SmsChannel
     audio_cache: AudioCache
+    reminders: ReminderService | None = None
     web_transcriber: Transcriber | None = None
     web_synthesizer: Synthesizer | None = None
 
@@ -94,17 +96,27 @@ def build_services(calendar: CalendarBackend | None = None, store: InMemorySessi
                                else settings.mock_pager_auto_ack_seconds)
     triage = triage or TriageAgent(ProtocolRetriever(build_index(client, embedder), embedder))
     message_sender = message_sender or get_message_sender()
+    reminders = None
+    if settings.sms_reminders or settings.whatsapp_reminders:
+        reminders = ReminderService(
+            calendar, sms_sender=message_sender if settings.sms_reminders else None,
+            template=settings.whatsapp_reminder_template,
+            languages={"ar": settings.whatsapp_template_language_ar, "en": settings.whatsapp_template_language_en},
+            hours_before=settings.reminder_hours_before, hospital_name=settings.pilot_hospital_name,
+            audit=repo.audit)          # WhatsApp attaches its sender in get_whatsapp_channel
     orchestrator = Orchestrator(
         repo, HistoryAgent(repo, episodes), triage, SchedulingAgent(calendar),
         EscalationAgent(pager, sla_seconds, on_update=store.update_escalation),
         communication=CommunicationAgent(message_sender, tz=calendar.tz),
+        reminders=reminders if settings.sms_reminders else None,
     )
     audio_cache = AudioCache()
     voice = VoiceChannel(orchestrator, store, transcriber=get_transcriber(),
                          synthesizer=get_synthesizer(), audio_cache=audio_cache)
     conversations = Conversations(orchestrator, store)
     return Services(orchestrator, store, pager, calendar, message_sender, conversations, voice,
-                    SmsChannel(conversations), audio_cache,
+                    SmsChannel(conversations, reminders=reminders if settings.sms_reminders else None),
+                    audio_cache, reminders=reminders,
                     web_transcriber=make_transcriber(settings.web_voice_asr),
                     web_synthesizer=make_synthesizer(settings.web_voice_tts))
 
@@ -193,13 +205,9 @@ def get_whatsapp_channel() -> WhatsAppChannel | None:
     api = WhatsAppApi(settings.whatsapp_access_token, settings.whatsapp_phone_number_id,
                       base_url=settings.whatsapp_api_base, version=settings.whatsapp_api_version)
     reminders = None
-    if settings.whatsapp_reminders:
-        from apps.channels.reminders import ReminderService
-        reminders = ReminderService(
-            s.calendar, api.send_template, template=settings.whatsapp_reminder_template,
-            languages={"ar": settings.whatsapp_template_language_ar, "en": settings.whatsapp_template_language_en},
-            hours_before=settings.whatsapp_reminder_hours_before, hospital_name=settings.pilot_hospital_name,
-            audit=s.orchestrator.repo.audit)
+    if settings.whatsapp_reminders and s.reminders is not None:
+        reminders = s.reminders
+        reminders.send_template = api.send_template        # WhatsApp reminders go through this API
     return WhatsAppChannel(s.conversations, api, phone_number_id=settings.whatsapp_phone_number_id,
                            reminders=reminders,
                            detector=s.orchestrator.detector, transcriber=transcriber, synthesizer=synthesizer,

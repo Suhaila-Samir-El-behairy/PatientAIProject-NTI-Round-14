@@ -1,20 +1,27 @@
-"""WhatsApp appointment reminders, sent as a Meta-approved message template.
+"""Appointment reminders: a WhatsApp template, or an SMS, sent before the visit to patients who asked.
 
-Messages sent outside WhatsApp's 24-hour reply window must use an approved template, so a reminder
-the day before cannot be ordinary text. The flow:
+Two channels, one service:
 
-1. **Opt-in.** Right after a booking in a WhatsApp conversation, the patient is asked whether they
-   want a reminder (two buttons). Nothing is sent to anyone who did not tap "Remind me", as
-   WhatsApp's business policy requires. The choice is saved with the appointment
-   (``Appointment.reminder``), so it survives a restart when storage is persistent.
-2. **Sending.** ``ReminderService.run`` checks every few minutes for opted-in appointments that start
-   within ``hours_before`` hours, and sends the template ``data/whatsapp/appointment_reminder.json``.
-   It holds the hospital, the day and time, the place and the booking number. It does not hold the
-   doctor, specialty or symptoms. A failed send is retried; an appointment that has already started
-   is marked missed.
-3. **Answers.** The template's two quick-reply buttons carry ``remind:confirm:<id>`` and
-   ``remind:cancel:<id>``. Cancel frees the slot for someone else. Only the number the reminder went
-   to can act on it.
+- **WhatsApp** (bookings made in a WhatsApp chat). Messages sent outside WhatsApp's 24-hour reply
+  window must use a Meta-approved template (``data/whatsapp/appointment_reminder.json``). The
+  opt-in is two buttons right after the booking; the template's quick-reply buttons carry
+  ``remind:confirm:<id>`` and ``remind:cancel:<id>``.
+- **SMS** (bookings made by web chat, phone, SMS, the browser voice page or Telegram). After the
+  booking the assistant asks "Would you like an SMS reminder?" (``Orchestrator``, step
+  ``reminder``). The SMS ends with "to cancel, reply CANCEL <id>"; ``SmsChannel`` passes such a
+  reply here (``parse_sms_command``).
+
+Rules for both:
+
+1. **Opt-in only.** Nothing is sent to anyone who did not say yes. The choice is saved with the
+   appointment (``Appointment.reminder``), so it survives a restart when storage is persistent.
+2. **Minimal content.** The hospital, the day and time, the place and the booking number. No doctor,
+   specialty or symptoms. An SMS stays within 2 segments.
+3. **Sending.** ``run`` checks every few minutes for opted-in appointments starting within
+   ``hours_before`` hours. A failed send is retried up to 3 times. An appointment that already
+   started is marked missed.
+4. **Answers.** Only the number the reminder went to can confirm or cancel. Cancel frees the slot for
+   someone else and is audited.
 
 Runs in the API process (one process only, like the pager watchdog).
 """
@@ -23,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -33,6 +41,7 @@ from apps.agents.shared.backends import CalendarBackend
 from apps.agents.shared.calendar import Appointment
 from apps.agents.shared.prompts import format_when
 from apps.channels.chat_apps import lang_key
+from apps.channels.messaging import MessageSender, sms_segments, to_e164
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +49,14 @@ TEMPLATE_PATH = Path("data/whatsapp/appointment_reminder.json")
 OFFER_MARGIN = timedelta(hours=1)     # no offer if the reminder would be due within the hour (or the lead)
 SendTemplate = Callable[[str, str, str, list], Awaitable[object]]
 Action = Literal["yes", "no", "confirm", "cancel"]
+Channel = Literal["whatsapp", "sms"]
+MAX_SMS_SEGMENTS = 2
+_SMS_CANCEL = re.compile(r"^\s*(?:cancel|stop|الغاء|إلغاء|الغي|إلغي)\s+([A-Za-z]\d{3,8})\s*$", re.IGNORECASE)
+
+SMS_REMINDER = {
+    "en": "Reminder {hospital}: appointment {when}, {location}. Ref {ref}. To cancel reply CANCEL {ref}",
+    "ar": "تذكير {hospital}: ميعادك {when}، {location}. رقم {ref}. للإلغاء ابعت الغاء {ref}",
+}
 
 OFFER = {
     "en": "Would you like a WhatsApp reminder {hours} hours before your appointment? You can cancel from it too.",
@@ -76,6 +93,12 @@ def meta_definitions(template: dict, languages: dict[str, str]) -> list[dict]:
     return out
 
 
+def parse_sms_command(text: str) -> tuple[Action, str] | None:
+    """'CANCEL A00001' / 'الغاء A00001' -> ('cancel', 'A00001'); anything else -> None."""
+    m = _SMS_CANCEL.match(text or "")
+    return ("cancel", m.group(1).upper()) if m else None
+
+
 def parse_payload(payload: str) -> tuple[Action, str] | None:
     """'remind:cancel:A00001' -> ('cancel', 'A00001'); anything else -> None."""
     parts = (payload or "").split(":")
@@ -85,17 +108,23 @@ def parse_payload(payload: str) -> tuple[Action, str] | None:
 
 
 class ReminderService:
-    def __init__(self, calendar: CalendarBackend, send_template: SendTemplate, *, template: str,
-                 languages: dict[str, str], hours_before: float = 24, hospital_name: str = "the hospital",
-                 audit: AuditLog | None = None, max_attempts: int = 3):
+    def __init__(self, calendar: CalendarBackend, send_template: SendTemplate | None = None, *,
+                 sms_sender: MessageSender | None = None, template: str = "appointment_reminder",
+                 languages: dict[str, str] | None = None, hours_before: float = 24,
+                 hospital_name: str = "the hospital", audit: AuditLog | None = None, max_attempts: int = 3):
         self.calendar = calendar
-        self.send_template = send_template
+        self.send_template = send_template    # WhatsApp: set when WhatsApp reminders are on
+        self.sms_sender = sms_sender          # SMS: set when SMS reminders are on
         self.template = template
-        self.languages = languages            # our language key ("ar"/"en") -> the template's language code
+        self.languages = languages or {"ar": "ar", "en": "en"}   # our language key ("ar"/"en") -> the template's language code
         self.hours_before = hours_before
         self.hospital_name = hospital_name
         self.audit = audit or AuditLog()
         self.max_attempts = max_attempts
+
+    @property
+    def channels(self) -> set[str]:
+        return ({"whatsapp"} if self.send_template else set()) | ({"sms"} if self.sms_sender else set())
 
     @property
     def lead(self) -> timedelta:
@@ -113,20 +142,21 @@ class ReminderService:
     def offer_text(self, lang: str) -> str:
         return OFFER[lang_key(lang)].format(hours=f"{self.hours_before:g}")
 
-    def choose(self, appointment_id: str, wa_id: str, language: str, want: bool) -> str:
-        """The patient's answer to the offer. Returns the reply to send."""
+    def choose(self, appointment_id: str, to: str, language: str, want: bool, channel: Channel = "whatsapp") -> str:
+        """The patient's answer to the offer. ``to``: the WhatsApp id, or the phone (01...) for SMS.
+        Returns the reply to give."""
         lang = lang_key(language)
         appt = self.calendar.get_appointment(appointment_id)
         if appt is None or appt.status != "booked" or appt.slot.start <= self.now():
             return INACTIVE[lang]
         if want:
             self.calendar.set_reminder(appointment_id, {
-                "channel": "whatsapp", "to": wa_id, "language": lang, "status": "scheduled",
+                "channel": channel, "to": to, "language": lang, "status": "scheduled",
                 "opted_in_at": self.now().isoformat(), "attempts": 0})
             self.audit.record(f"patient:{appt.patient_id}", "reminder_opt_in", agent="communication",
-                              input={"appointment_id": appointment_id})
+                              input={"appointment_id": appointment_id, "channel": channel})
             return ON[lang].format(hours=f"{self.hours_before:g}")
-        self.calendar.set_reminder(appointment_id, {"channel": "whatsapp", "to": wa_id, "language": lang,
+        self.calendar.set_reminder(appointment_id, {"channel": channel, "to": to, "language": lang,
                                                     "status": "off"})
         return OFF[lang]
 
@@ -141,9 +171,24 @@ class ReminderService:
               for i, action in enumerate(("confirm", "cancel"))),
         ]
 
+    def sms_text(self, appt: Appointment, lang: str) -> str:
+        when = format_when(appt.slot.start.astimezone(self.calendar.tz), lang)
+        fields = {"hospital": self.hospital_name, "when": when, "ref": appt.appointment_id}
+        body = SMS_REMINDER[lang].format(location=appt.slot.location, **fields)
+        if sms_segments(body) > MAX_SMS_SEGMENTS:     # drop the place before breaking the 2-segment rule
+            body = SMS_REMINDER[lang].format(location="", **fields).replace(", ,", ",").replace("، ،", "،")
+        return body
+
+    async def _deliver(self, appt: Appointment, r: dict) -> None:
+        lang = lang_key(r.get("language"))
+        if r["channel"] == "whatsapp":
+            await self.send_template(r["to"], self.template, self.languages[lang], self.components(appt, lang))
+        else:
+            await self.sms_sender.send(to_e164(r["to"]), self.sms_text(appt, lang))
+
     async def send_due(self) -> dict[str, int]:
         """Send every reminder that is due now. Returns counts by result."""
-        from apps.observability.metrics import WHATSAPP_REMINDERS
+        from apps.observability.metrics import REMINDERS
 
         now, counts = self.now(), {"sent": 0, "failed": 0, "missed": 0}
         # Missed: the appointment started and the reminder never went out (e.g. the server was down).
@@ -152,31 +197,31 @@ class ReminderService:
             if r.get("status") == "scheduled":
                 self.calendar.set_reminder(appt.appointment_id, {**r, "status": "missed"})
                 counts["missed"] += 1
-                WHATSAPP_REMINDERS.labels("missed").inc()
+                REMINDERS.labels(r.get("channel", "?"), "missed").inc()
         for appt in self.calendar.upcoming(now, now + self.lead):
             r = appt.reminder or {}
-            if r.get("status") != "scheduled" or r.get("channel") != "whatsapp":
+            if r.get("status") != "scheduled" or r.get("channel") not in self.channels:
                 continue
-            lang = lang_key(r.get("language"))
             try:
-                await self.send_template(r["to"], self.template, self.languages[lang], self.components(appt, lang))
+                await self._deliver(appt, r)
             except Exception as exc:
                 attempts = int(r.get("attempts", 0)) + 1
                 status = "failed" if attempts >= self.max_attempts else "scheduled"
                 self.calendar.set_reminder(appt.appointment_id, {**r, "attempts": attempts, "status": status,
                                                                  "last_error": str(exc)[:200]})
-                log.warning("whatsapp reminder %s not sent (attempt %d): %s", appt.appointment_id, attempts,
-                            type(exc).__name__)
+                log.warning("%s reminder %s not sent (attempt %d): %s", r["channel"], appt.appointment_id,
+                            attempts, type(exc).__name__)
                 if status == "failed":
                     counts["failed"] += 1
-                    WHATSAPP_REMINDERS.labels("failed").inc()
+                    REMINDERS.labels(r["channel"], "failed").inc()
                 continue
             self.calendar.set_reminder(appt.appointment_id, {**r, "status": "sent", "sent_at": now.isoformat(),
                                                              "attempts": int(r.get("attempts", 0)) + 1})
-            self.audit.record("system", "reminder_sent", agent="communication", tool="whatsapp_template",
+            self.audit.record("system", "reminder_sent", agent="communication",
+                              tool="whatsapp_template" if r["channel"] == "whatsapp" else "send_sms",
                               input={"appointment_id": appt.appointment_id})
             counts["sent"] += 1
-            WHATSAPP_REMINDERS.labels("sent").inc()
+            REMINDERS.labels(r["channel"], "sent").inc()
         return counts
 
     async def run(self, interval: float) -> None:
@@ -184,20 +229,21 @@ class ReminderService:
             try:
                 counts = await self.send_due()
                 if any(counts.values()):
-                    log.info("whatsapp reminders: %s", counts)
+                    log.info("reminders: %s", counts)
             except Exception:
-                log.exception("whatsapp reminder check failed")
+                log.exception("reminder check failed")
             await asyncio.sleep(interval)
 
     # -- answers to the reminder ------------------------------------------- #
-    def answer(self, appointment_id: str, wa_id: str, action: Literal["confirm", "cancel"],
+    def answer(self, appointment_id: str, sender: str, action: Literal["confirm", "cancel"],
                fallback_language: str | None = None) -> str:
-        from apps.observability.metrics import WHATSAPP_REMINDERS
+        """A reply to a reminder. ``sender``: the WhatsApp id, or the SMS sender's phone (01...)."""
+        from apps.observability.metrics import REMINDERS
 
         appt = self.calendar.get_appointment(appointment_id)
         r = (appt.reminder or {}) if appt else {}
         lang = lang_key(r.get("language") or fallback_language)
-        if appt is None or r.get("to") != wa_id:      # only the number the reminder went to
+        if appt is None or r.get("to") != sender:     # only the number the reminder went to
             return INACTIVE[lang]
         if appt.status != "booked" or appt.slot.start <= self.now():
             return INACTIVE[lang]
@@ -207,11 +253,11 @@ class ReminderService:
                                                         "replied_at": self.now().isoformat()})
             self.audit.record(f"patient:{appt.patient_id}", "appointment_confirmed", agent="communication",
                               input={"appointment_id": appointment_id})
-            WHATSAPP_REMINDERS.labels("confirmed").inc()
+            REMINDERS.labels(r["channel"], "confirmed").inc()
             return CONFIRMED[lang].format(when=when)
         self.calendar.cancel_slot(appointment_id)
         self.calendar.set_reminder(appointment_id, {**r, "reply": "cancelled", "replied_at": self.now().isoformat()})
         self.audit.record(f"patient:{appt.patient_id}", "appointment_cancelled", agent="communication",
-                          input={"appointment_id": appointment_id, "via": "whatsapp_reminder"})
-        WHATSAPP_REMINDERS.labels("cancelled").inc()
+                          input={"appointment_id": appointment_id, "via": f"{r['channel']}_reminder"})
+        REMINDERS.labels(r["channel"], "cancelled").inc()
         return CANCELLED[lang].format(id=appointment_id, when=when)

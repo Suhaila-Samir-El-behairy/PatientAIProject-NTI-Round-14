@@ -54,7 +54,10 @@ def describe(s: Settings | None = None) -> dict[str, Any]:
     return {
         "channels": [
             {"name": "chat", "enabled": True, "endpoint": "POST /chat"},
-            {"name": "sms", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /sms/incoming"},
+            {"name": "sms", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /sms/incoming",
+             "reminders": ({"hours_before": s.reminder_hours_before, "sent_by": sms_provider,
+                            "offered_on": ["chat", "web_voice", "voice", "sms", "telegram"],
+                            "cancel": "reply CANCEL <ref>"} if s.sms_reminders else None)},
             {"name": "voice", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /voice/incoming",
              "speech_to_text": s.voice_asr, "text_to_speech": s.voice_tts},
             {"name": "web_voice", "enabled": True, "endpoint": "GET /voice-web",
@@ -66,7 +69,7 @@ def describe(s: Settings | None = None) -> dict[str, Any]:
             {"name": "whatsapp", "enabled": whatsapp_configured(s), "provider": "meta-cloud-api",
              "endpoint": "POST /whatsapp/webhook" if whatsapp_configured(s) else None,
              "speech_to_text": s.whatsapp_asr, "text_to_speech": s.whatsapp_tts,
-             "reminders": ({"template": s.whatsapp_reminder_template, "hours_before": s.whatsapp_reminder_hours_before}
+             "reminders": ({"template": s.whatsapp_reminder_template, "hours_before": s.reminder_hours_before}
                            if whatsapp_configured(s) and s.whatsapp_reminders else None)},
         ],
         "outbound_messages": {"provider": sms_provider,

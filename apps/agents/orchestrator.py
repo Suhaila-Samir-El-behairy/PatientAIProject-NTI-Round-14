@@ -38,6 +38,7 @@ from apps.agents.shared.parsing import parse_choice, parse_consent, parse_phone
 from apps.agents.shared.patients import PatientRepository
 from apps.agents.shared.schemas import SPOKEN_CHANNELS, Message, SessionState, SymptomSet
 from apps.agents.triage import TriageAgent
+from apps.channels.reminders import ReminderService
 from apps.observability import metrics
 
 _ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
@@ -68,13 +69,15 @@ class Orchestrator:
     def __init__(self, repo: PatientRepository, history: HistoryAgent, triage: TriageAgent,
                  scheduling: SchedulingAgent, escalation: EscalationAgent,
                  detector: RedFlagDetector | None = None, hospital_name: str | None = None,
-                 communication: CommunicationAgent | None = None, verify_phone: bool | None = None):
+                 communication: CommunicationAgent | None = None, verify_phone: bool | None = None,
+                 reminders: ReminderService | None = None):
         self.repo = repo
         self.history = history
         self.triage = triage
         self.scheduling = scheduling
         self.escalation = escalation
         self.communication = communication
+        self.reminders = reminders        # SMS appointment reminders (offered after a booking)
         self.verify_phone = (verify_phone if verify_phone is not None
                              else get_settings().chat_phone_verification)
         self.detector = detector or get_detector()
@@ -125,7 +128,7 @@ class Orchestrator:
             "history": self._history, "triage": self._triage, "self_care": self._self_care,
             "schedule": self._schedule, "escalate": self._escalate, "emergency": self._emergency,
             "handoff": self._handoff, "refuse": self._refuse, "confirm": self._confirm,
-            "ended": self._ended, "withdraw": self._withdraw,
+            "ended": self._ended, "withdraw": self._withdraw, "reminder": self._reminder,
         }
         g = StateGraph(SessionState)
         for name, fn in nodes.items():
@@ -148,7 +151,7 @@ class Orchestrator:
         if scan.wants_human:
             return "handoff"
         return {"intake": "intake", "identify": "identify", "consent": "consent",
-                "triage": "triage", "schedule": "schedule"}.get(state.current_step, "triage")
+                "triage": "triage", "schedule": "schedule", "reminder": "reminder"}.get(state.current_step, "triage")
 
     # ------------------------------------------------------------------ #
     # Helpers
@@ -470,14 +473,44 @@ class Orchestrator:
 
     async def _confirm(self, state: SessionState) -> dict:
         booked = state.scheduling is not None and state.scheduling.status == "booked"
-        if booked and self.communication and state.patient.phone and state.channel != "sms":
+        if (booked and self.communication and state.patient.phone and state.channel != "sms"
+                and not state.retries.get("booking_sms")):
             state = await self.communication.send_booking_confirmation(state)   # SMS copy
+            state.retries["booking_sms"] = 1
+        if booked and self._offer_sms_reminder(state):
+            state.retries["reminder_asked"] = 1
+            self._say(state, "reminder_offer", hours=f"{self.reminders.hours_before:g}")
+            state.current_step = "reminder"
+            return self._wait(state, "reminder", "offer an SMS reminder")
         self._say(state, "closing", hospital=self.hospital_name)
         state.current_step = "end"
         state.end_session = True
         state.pending_question = None
         state.end_reason = state.end_reason or (state.triage.next_action if state.triage else "done")
         return self._goto(state, None, "session complete")
+
+    def _offer_sms_reminder(self, state: SessionState) -> bool:
+        """SMS reminders for bookings made off WhatsApp (WhatsApp sessions get WhatsApp's own offer)."""
+        r = self.reminders
+        if (r is None or "sms" not in r.channels or state.channel == "whatsapp"
+                or not state.patient.phone or state.retries.get("reminder_asked")):
+            return False
+        appt = r.calendar.get_appointment(state.scheduling.appointment_id)
+        return appt is not None and appt.reminder is None and r.can_offer(appt)
+
+    async def _reminder(self, state: SessionState) -> dict:
+        answer = parse_consent(_last_user_text(state))
+        if answer == "unclear" and not state.retries.get("reminder_unclear"):
+            state.retries["reminder_unclear"] = 1
+            self._say(state, "reminder_unclear")
+            return self._wait(state, "reminder", "reminder answer unclear")
+        want = answer == "yes"
+        text = self.reminders.choose(state.scheduling.appointment_id, state.patient.phone,
+                                     _lang(state), want, channel="sms")
+        self._say_text(state, text, "communication")
+        state.pending_question = None
+        state.current_step = "confirm"
+        return self._goto(state, "confirm", f"sms reminder {'on' if want else 'off'}")
 
     async def _ended(self, state: SessionState) -> dict:
         self._say(state, "session_ended")

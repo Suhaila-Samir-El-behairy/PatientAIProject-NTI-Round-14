@@ -43,15 +43,15 @@ async def lifespan(_: FastAPI):
     log.info("storage: %s", "encrypted database" if s.database_url else
              "in memory (set DATABASE_URL to keep data across restarts)")
     tasks = [asyncio.create_task(_session_sweeper())]
-    if s.whatsapp_reminders:
-        from apps.api.deps import get_whatsapp_channel
-        channel = get_whatsapp_channel()
-        if channel is not None and channel.reminders is not None:
-            tasks.append(asyncio.create_task(channel.reminders.run(s.whatsapp_reminder_check_seconds)))
-            log.info("whatsapp reminders: on, %g h before, template %s",
-                     s.whatsapp_reminder_hours_before, s.whatsapp_reminder_template)
-        else:
-            log.warning("WHATSAPP_REMINDERS is on but WhatsApp is not configured: no reminders")
+    if s.sms_reminders or s.whatsapp_reminders:
+        from apps.api.deps import get_services, get_whatsapp_channel
+        reminders = get_services().reminders
+        if s.whatsapp_reminders and get_whatsapp_channel() is None:    # also attaches the WhatsApp sender
+            log.warning("WHATSAPP_REMINDERS is on but WhatsApp is not configured: no WhatsApp reminders")
+        if reminders is not None and reminders.channels:
+            tasks.append(asyncio.create_task(reminders.run(s.reminder_check_seconds)))
+            log.info("reminders: on (%s), %g h before", ", ".join(sorted(reminders.channels)),
+                     s.reminder_hours_before)
     yield
     for task in tasks:
         task.cancel()

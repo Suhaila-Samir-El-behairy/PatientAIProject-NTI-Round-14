@@ -194,6 +194,22 @@ ORCHESTRATOR_MESSAGES: dict[str, dict[str, str]] = {
         "en": "Please call our reception and a member of our team will help you.",
         "ar": "ياريت تتصل بالاستقبال وحد من فريقنا هيساعدك.",
     },
+    "reminder_offer": {
+        "en": "Would you like an SMS reminder {hours} hours before your appointment? Reply yes or no.",
+        "ar": "تحب أبعتلك رسالة تذكير قبل الميعاد بـ {hours} ساعة؟ رد بآه أو لأ.",
+    },
+    "reminder_offer_voice": {
+        "en": "Would you like a text message reminder {hours} hours before your appointment? Please say yes or no.",
+        "ar": "تحب أبعتلك رسالة تذكير قبل الميعاد بـ {hours} ساعة؟ قول آه أو لأ.",
+    },
+    "reminder_unclear": {
+        "en": "Sorry, I didn't catch that. Should I send you an SMS reminder? Yes or no.",
+        "ar": "معلش مفهمتش. أبعتلك رسالة تذكير؟ آه ولا لأ.",
+    },
+    "reminder_unclear_voice": {
+        "en": "Sorry, I didn't catch that. Should I send you a text message reminder? Please say yes or no.",
+        "ar": "معلش مفهمتش. أبعتلك رسالة تذكير؟ قول آه أو لأ.",
+    },
     "closing": {
         "en": "Thank you for contacting {hospital}. Take care.",
         "ar": "شكرا إنك كلمت {hospital}. ألف سلامة عليك.",

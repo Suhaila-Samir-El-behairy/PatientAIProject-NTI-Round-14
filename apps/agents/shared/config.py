@@ -79,14 +79,17 @@ class Settings(BaseSettings):
     whatsapp_asr: str = "whisper"          # voice notes: "whisper" | "none" (text only)
     whatsapp_tts: str = "piper"            # spoken reply to a voice note: "piper" | "edge" | "elevenlabs" | "none"
     whatsapp_messages_per_minute: int = 20 # per sender
+    # Appointment reminders (apps/channels/reminders.py), opt-in only. SMS: offered after a booking made
+    # on any channel but WhatsApp, sent with the same SMS sender as confirmations (Twilio or the outbox).
+    sms_reminders: bool = False
+    reminder_hours_before: float = 24
+    reminder_check_seconds: int = 300
     # Appointment reminders on WhatsApp (apps/channels/reminders.py): a Meta-approved template,
     # only for patients who tap "Remind me" after booking. Create the template first:
     # python scripts/whatsapp_templates.py create (needs the business account id).
     whatsapp_reminders: bool = False
     whatsapp_business_account_id: str = ""  # WABA id; only for creating / checking templates
     whatsapp_reminder_template: str = "appointment_reminder"
-    whatsapp_reminder_hours_before: float = 24
-    whatsapp_reminder_check_seconds: int = 300
     whatsapp_template_language_ar: str = "ar"   # language codes the template was approved under
     whatsapp_template_language_en: str = "en"
     oncall_bridge_number: str = ""         # E.164; if set, emergency calls are bridged to it

@@ -1149,9 +1149,9 @@ lives in `apps/channels/chat_apps.py`.
   - *Opt-in.* Right after a booking in a WhatsApp chat, the patient gets two buttons (Remind me / No thanks), as
     WhatsApp's policy requires. No offer is made if the reminder would already be due. The choice is stored in
     `Appointment.reminder`, which is encrypted with the booking in Postgres and survives restarts.
-  - *Sending.* A loop in the API process (`WHATSAPP_REMINDER_CHECK_SECONDS`, default 5 minutes) sends the
+  - *Sending.* A loop in the API process (`REMINDER_CHECK_SECONDS`, default 5 minutes) sends the
     Meta-approved template `data/whatsapp/appointment_reminder.json` once the appointment is within
-    `WHATSAPP_REMINDER_HOURS_BEFORE` hours. The template holds the hospital, the day and time, the place and the
+    `REMINDER_HOURS_BEFORE` hours. The template holds the hospital, the day and time, the place and the
     booking number. It leaves out the doctor, specialty and symptoms, since a specialty can reveal a condition.
     A failed send is retried up to 3 times, then marked failed. A reminder still waiting when the appointment
     starts (the server was down) is marked missed.
@@ -1160,7 +1160,19 @@ lives in `apps/channels/chat_apps.py`.
     is audited (`appointment_cancelled`).
   - *Templates.* `scripts/whatsapp_templates.py` shows, submits and checks the template (Arabic and English).
     Nothing is sent until Meta approves it and `WHATSAPP_REMINDERS` is on. The metric
-    `patientai_whatsapp_reminders_total{result}` counts sent, failed, missed, confirmed and cancelled.
+    `patientai_reminders_total{channel,result}` counts sent, failed, missed, confirmed and cancelled, for
+    WhatsApp and SMS.
+- **SMS reminders for the other channels** (`SMS_REMINDERS=true`, the same `ReminderService`):
+  - *Opt-in.* The orchestrator has a `reminder` step. After a booking on chat, web voice, a phone call, Telegram
+    or SMS, `_confirm` sends the booking SMS once, then asks the patient (spoken wording on voice) if the patient's
+    phone is known, the reminder would not already be due, and none was chosen yet. Yes turns it on; no, or two
+    unclear answers, turns it off; then the session closes as before. A red flag or "human please" still wins at
+    this step. WhatsApp sessions are never asked: they get the WhatsApp offer.
+  - *Sending.* The same loop sends `Reminder <hospital>: appointment <when>, <place>. Ref <id>. To cancel reply
+    CANCEL <id>` (or the Arabic text) through the `MessageSender`. If it would be over 2 segments, the place is
+    dropped. No doctor, specialty or symptoms.
+  - *Answers.* `SmsChannel` checks each inbound SMS for `CANCEL <id>` / `STOP <id>` / `الغاء <id>` before the
+    conversation. Only the number the reminder is for can cancel; anyone else is told the booking is not active.
 - **The token.** It is sent only in the Authorization header. Errors carry Meta's error code and message, never
   the token, and the log formatter masks anything shaped like a Meta access token.
 

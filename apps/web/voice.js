@@ -18,7 +18,8 @@ const T = {
     bands: { none: "لسه", green: "رعاية ذاتية", yellow: "روتيني", orange: "عاجل النهارده", red: "طوارئ" },
     hints: { phone: "قول أو اكتب رقم موبايلك (01…)، أو قول «مش عايز» عشان نكمل من غير ملف.",
              otp: "اكتب الكود اللي من ٦ أرقام اللي وصلك في رسالة.", consent: "قول «أيوه» أو «لأ».",
-             slot: "قول رقم الميعاد (١ أو ٢ أو ٣)، أو «لأ».", triage: "احكي أكتر عن الأعراض." },
+             slot: "قول رقم الميعاد (١ أو ٢ أو ٣)، أو «لأ».",
+             reminder: "عايز رسالة تذكير قبل الميعاد؟ قول «أيوه» أو «لأ».", triage: "احكي أكتر عن الأعراض." },
     ended: "المحادثة خلصت. ابدأ محادثة جديدة لو محتاج حاجة تانية.",
     micDenied: "مش قادر أوصل للميكروفون. اسمح بيه من المتصفح، أو اكتب رسالتك.",
     micUnsupported: "المتصفح ده مش بيدعم التسجيل. اكتب رسالتك.",
@@ -43,7 +44,8 @@ const T = {
     bands: { none: "Not yet", green: "Self-care", yellow: "Routine", orange: "Urgent today", red: "Emergency" },
     hints: { phone: "Say or type your mobile number (01…), or say \"no\" to continue without a file.",
              otp: "Type the 6-digit code we sent by SMS.", consent: "Say \"yes\" or \"no\".",
-             slot: "Say the number of the appointment (1, 2 or 3), or \"no\".", triage: "Tell me more about your symptoms." },
+             slot: "Say the number of the appointment (1, 2 or 3), or \"no\".",
+             reminder: "Want a text reminder before the appointment? Say \"yes\" or \"no\".", triage: "Tell me more about your symptoms." },
     ended: "This conversation has ended. Start a new one if you need anything else.",
     micDenied: "I can't reach the microphone. Allow it in the browser, or type your message.",
     micUnsupported: "This browser can't record audio. Please type.",
@@ -53,7 +55,7 @@ const T = {
   },
 };
 const STEP_OF = { intake: 0, identify: 0, consent: 1, history: 2, triage: 2, self_care: 3, schedule: 3,
-                  escalate: 3, confirm: 3, followup: 3, end: 4, refuse: 4 };
+                  escalate: 3, confirm: 3, reminder: 3, followup: 3, end: 4, refuse: 4 };
 const MAX_SECONDS = 30;
 const $ = (id) => document.getElementById(id);
 const ui = { lang: "ar", sessionId: null, busy: false, ended: false, awaiting: null,

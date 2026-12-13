@@ -209,6 +209,12 @@ Both arrive at this webhook and are handled without going through the conversati
 appointment can opt in, and only the number the reminder went to can confirm or cancel. `GET /channels` shows
 `reminders: {template, hours_before}` when they are on.
 
+SMS reminders (`SMS_REMINDERS=true`) add no route either. On `/chat` and the other conversation channels, a booking
+can be followed by `awaiting: "reminder"` (answer yes or no). An inbound SMS of the form `CANCEL <appointment_id>`
+(also `STOP`, `الغاء`) to `/sms/incoming` cancels the appointment if it comes from the number the reminder is for;
+it does not reach the conversation. The `sms` entry of `GET /channels` shows
+`reminders: {hours_before, sent_by, offered_on, cancel}` when they are on.
+
 Messages understood: text, reply-button taps, voice notes and audio (Whisper), and `/new` (start over),
 `/start` and `/help` (welcome and safety note). Images, stickers and other types get a short explanation.
 Delivery statuses are not acted on, except that a failed delivery is logged with its error code. Messages to

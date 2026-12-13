@@ -100,7 +100,8 @@ flowchart LR
 - **Channels.** WhatsApp (Meta's Cloud API), web chat, SMS, phone calls (Twilio), a browser voice page and a
   Telegram bot share one conversation core, so a new channel is an adapter, not a new product. On WhatsApp the
   patient's own number opens their file, consent and slots are buttons, and patients who opt in get a reminder
-  before the visit with a button to cancel. WhatsApp is built and tested against
+  before the visit with a button to cancel. Patients who book on the other channels can opt in to an SMS
+  reminder and cancel by replying to it. WhatsApp is built and tested against
   a stand-in for Meta's API, but not yet with a real business account.
 - **Language.** Egyptian Arabic, English and Franco-Arabic. Speech-to-text and text-to-speech can run on
   the hospital's own server (Whisper, Piper), or through paid services.
@@ -211,7 +212,8 @@ The pilot reports these as measures (section 8), not money.
 
 1. **WhatsApp in production.** The channel and appointment reminders (an opt-in template with Confirm and
    Cancel, so a slot the patient will not use goes back to the pool) are built. Next: a real WhatsApp Business
-   account and Meta's approval of the reminder template. Telegram stays as a free demo channel.
+   account and Meta's approval of the reminder template. Patients who book by phone, chat or SMS can opt in to
+   an SMS reminder with the same cancel-to-free-the-slot step. Telegram stays as a free demo channel.
 2. **Clinical content.**
    - A clinician signs off the knowledge base, red flags and rules (the [review kit](review/clinical-review.md) is ready).
    - The 15-symptom knowledge base is replaced or extended with a licensed protocol set.

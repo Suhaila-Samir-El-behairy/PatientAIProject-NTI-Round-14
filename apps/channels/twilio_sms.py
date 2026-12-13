@@ -11,6 +11,7 @@ from twilio.twiml.messaging_response import MessagingResponse
 
 from apps.agents.shared.parsing import parse_phone
 from apps.channels.conversations import Conversations
+from apps.channels.reminders import ReminderService, parse_sms_command
 
 
 class TwilioSmsSender:
@@ -31,11 +32,18 @@ class TwilioSmsSender:
 class SmsChannel:
     """Inbound SMS webhook -> patient turn -> TwiML ``<Message>`` replies."""
 
-    def __init__(self, conversations: Conversations):
+    def __init__(self, conversations: Conversations, reminders: ReminderService | None = None):
         self.conversations = conversations
+        self.reminders = reminders
 
     async def handle_inbound(self, from_number: str, body: str, message_sid: str) -> str:
         phone = parse_phone(from_number)
+        command = parse_sms_command(body) if self.reminders and phone else None
+        if command:                       # "CANCEL A00001", the answer to an SMS reminder
+            resp = MessagingResponse()
+            resp.message(self.reminders.answer(command[1], phone, command[0],
+                                               fallback_language="en" if body.strip()[:1].isascii() else "ar"))
+            return str(resp)
         turn = await self.conversations.by_address(
             "sms", phone or from_number, body or "", new_session_id=f"sms-{message_sid}",
             phone=phone, phone_verified=phone is not None)   # the network vouches for the sender

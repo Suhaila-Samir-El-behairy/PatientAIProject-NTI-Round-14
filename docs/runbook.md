@@ -35,7 +35,8 @@ pip install -e ".[dev,postgres]" && uvicorn apps.api.main:app --host 0.0.0.0 --p
 
 If WhatsApp reminders are on, first check that `python scripts/whatsapp_templates.py status` shows `APPROVED` for
 both languages. A rejected or paused template makes every reminder fail, which shows in
-`patientai_whatsapp_reminders_total{result="failed"}`.
+`patientai_reminders_total{channel="whatsapp",result="failed"}`. SMS reminders (`SMS_REMINDERS=true`) fail the
+same way when Twilio rejects a message: watch `patientai_reminders_total{channel="sms",result="failed"}`.
 
 1. `pytest` is green.
 2. `python -m apps.eval.report` shows no FAIL.

@@ -30,9 +30,9 @@ BOOKINGS = Counter("patientai_bookings_total", "Appointments booked", ["band", "
 GUARDRAIL_BLOCKS = Counter("patientai_output_guardrail_blocks_total", "Replies replaced by the output guardrail",
                            ["from_agent"], registry=REGISTRY)
 SMS = Counter("patientai_sms_total", "Outbound SMS", ["kind", "result"], registry=REGISTRY)
-WHATSAPP_REMINDERS = Counter("patientai_whatsapp_reminders_total",
-                             "WhatsApp appointment reminders: sent, failed, missed, confirmed, cancelled",
-                             ["result"], registry=REGISTRY)
+REMINDERS = Counter("patientai_reminders_total",
+                    "Appointment reminders by channel (whatsapp, sms): sent, failed, missed, confirmed, cancelled",
+                    ["channel", "result"], registry=REGISTRY)
 SESSIONS_ENDED = Counter("patientai_sessions_ended_total", "Sessions ended", ["channel", "reason"],
                          registry=REGISTRY)
 HTTP_REQUESTS = Counter("patientai_http_requests_total", "HTTP requests", ["method", "route", "status"],

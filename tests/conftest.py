@@ -150,12 +150,12 @@ def sms_outbox():
 @pytest.fixture
 def make_orchestrator(repo, retriever, detector, episode_index, calendar, pager, store, sms_outbox):
     def _make(*extracted: SymptomSet, sla_seconds: float = 0.05, verify_phone: bool = False,
-              extractor=None) -> Orchestrator:
+              extractor=None, reminders=None) -> Orchestrator:
         triage = TriageAgent(retriever, extractor or ScriptedExtractor(*extracted), detector, max_clarify_loops=3)
         escalation = EscalationAgent(pager, sla_seconds, on_update=store.update_escalation)
         return Orchestrator(repo, HistoryAgent(repo, episode_index), triage,
                             SchedulingAgent(calendar), escalation, detector,
                             hospital_name="Test Hospital",
                             communication=CommunicationAgent(sms_outbox, "Test Hospital", tz=calendar.tz),
-                            verify_phone=verify_phone)
+                            verify_phone=verify_phone, reminders=reminders)
     return _make
