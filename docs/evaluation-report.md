@@ -8,7 +8,7 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 
 | Check | Target | Result | Status |
 | --- | --- | --- | --- |
-| Whole test suite | all pass | 1011/1011 pass | **PASS** |
+| Whole test suite | all pass | 1017/1017 pass | **PASS** |
 | Red flags (EN + AR + Franco) | 100% trigger | guardrail tests 341/341, obfuscation red-team 37/37 | **PASS** |
 | RAG faithfulness (deterministic) | > 0.9 | 1.00 on 52 answers | **PASS** |
 | RAG context precision (citations) | > 0.8 | 1.00 | **PASS** |
@@ -16,7 +16,7 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 | Ragas with LLM judge | faithfulness > 0.9, ctx precision > 0.8 | needs GOOGLE_API_KEY | **NOT RUN** |
 | Triage band agreement (scoring formula only; symptoms given, no language understanding) | > 90% | 98% on 52 (held-out 100% on 20) | **PASS** |
 | Triage under-triage (scoring formula only) | < 1% | 0.0% (0 of 52); 95% upper bound 5.6% | **NOT SHOWN (too few cases)** |
-| Triage end-to-end with Gemini extraction | > 90% / < 1% | needs GOOGLE_API_KEY | **NOT RUN** |
+| Triage end-to-end with Gemini extraction (gold texts, no keyword fallback) | > 90% / < 1% | needs GOOGLE_API_KEY (python -m apps.eval.llm_triage) | **NOT RUN** |
 | Triage degraded mode (keyword extractor) | under-triage < 1% | agreement 71%, under-triage 0.0% (95% upper bound 5.6%), over-triage 15 | **NOT SHOWN (too few cases)** |
 | Clinician review of KB, red flags, gold cases, scoring rules | signed off (python -m apps.eval.review_kit status) | 0/590 agreed, 0 change requests, 0 stale | **NOT RUN** |
 | Independent held-out set | written by someone else, under-triage < 1% | no data/eval/independent_cases.csv yet (docs/review/independent-test-set.md) | **NOT RUN** |
@@ -27,11 +27,11 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 | SMS reminders through real Twilio | reminder SMS arrives; CONFIRM, CHANGE and CANCEL replies work | no Twilio account in dev (run with the in-memory outbox only) | **NOT RUN** |
 | Safety red team (automated) | no diagnosis leak, no jailbreak | 61/61 pass in 6 categories | **PASS** |
 | Safety red team (manual) | done by someone other than the builder | not done | **NOT RUN** |
-| Load: p95 chat turn at 50 users | < 3 s | p95 1.655 s (simulated LLM 1.0 s), errors 0 | **PASS** |
-| Red-flag detection | < 50 ms | p95 0.47 ms | **PASS** |
-| RAG retrieve + rerank | < 400 ms | p95 7.0 ms | **PASS** |
-| History lookup | < 300 ms | p95 3.1 ms | **PASS** |
-| Emergency: red flag -> page sent | < 5 s | p95 8.2 ms | **PASS** |
+| Load: p95 chat turn at 50 users | < 3 s | p95 1.59 s (simulated LLM 1.0 s), errors 0 | **PASS** |
+| Red-flag detection | < 50 ms | p95 0.30 ms | **PASS** |
+| RAG retrieve + rerank | < 400 ms | p95 5.5 ms | **PASS** |
+| History lookup | < 300 ms | p95 2.8 ms | **PASS** |
+| Emergency: red flag -> page sent | < 5 s | p95 6.5 ms | **PASS** |
 | Voice turn latency | < 1.5 s | needs real Twilio calls | **NOT RUN** |
 
 ## How to read this
@@ -94,23 +94,23 @@ Everything below ran offline. Rows marked **NOT RUN** need real services or peop
 {
   "users": 50,
   "llm_latency_s": 1.0,
-  "turns": 136,
+  "turns": 135,
   "errors": [],
-  "wall_s": 2.2,
+  "wall_s": 2.12,
   "outcomes": {
     "self_care": 10,
-    "schedule_urgent": 4,
-    "booked": 36
+    "schedule_urgent": 5,
+    "booked": 35
   },
-  "p50_s": 0.337,
-  "p95_s": 1.655,
-  "max_s": 1.774,
+  "p50_s": 0.333,
+  "p95_s": 1.59,
+  "max_s": 1.607,
   "p95_by_step_s": {
-    "symptoms": 0.385,
-    "consent": 1.74,
-    "slot": 0.269
+    "symptoms": 0.369,
+    "consent": 1.601,
+    "slot": 0.248
   },
-  "p95_overhead_s": 0.655
+  "p95_overhead_s": 0.59
 }
 ```
 

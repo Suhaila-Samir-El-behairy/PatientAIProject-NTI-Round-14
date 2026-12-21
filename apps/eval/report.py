@@ -139,6 +139,26 @@ def under_triage_status(rep) -> str:
     return PASS if rep.under_triage_upper_95 < 0.01 else NOT_SHOWN
 
 
+def gemini_row() -> list[str]:
+    """From the last ``python -m apps.eval.llm_triage`` run, if there is one (it needs a key)."""
+    from apps.eval import llm_triage
+    saved = llm_triage.load_saved()
+    name = "Triage end-to-end with Gemini extraction (gold texts, no keyword fallback)"
+    if not saved or not saved.get("n"):
+        return [name, "> 90% / < 1%", "needs GOOGLE_API_KEY (python -m apps.eval.llm_triage)", NOT_RUN]
+
+    class _Rep:                               # what under_triage_status reads
+        under_triaged = [None] * saved["under_triaged"]
+        under_triage_upper_95 = saved["under_triage_upper_95"]
+
+    value = (f"{saved['model']} on {saved['date']}: agreement {saved['agreement']:.0%}, under-triage "
+             f"{saved['under_triage_rate']:.1%} (95% upper bound {saved['under_triage_upper_95']:.1%}), "
+             f"over-triage {saved['over_triaged']}, same symptoms {saved['same_symptoms']:.0%}, "
+             f"errors {saved['errors']}, n={saved['n']}")
+    status = FAIL if saved["errors"] or saved["agreement"] <= 0.9 else under_triage_status(_Rep)
+    return [name, "> 90% / < 1%", value, status]
+
+
 def build_report(args) -> tuple[list[list[str]], dict]:
     tm = triage_metrics()
     lat = asyncio.run(path_latencies())
@@ -188,7 +208,7 @@ def build_report(args) -> tuple[list[list[str]], dict]:
         ["Triage under-triage (scoring formula only)", "< 1%",
          f"{s.under_triage_rate:.1%} ({len(s.under_triaged)} of {s.n}); 95% upper bound "
          f"{s.under_triage_upper_95:.1%}", under_triage_status(s)],
-        ["Triage end-to-end with Gemini extraction", "> 90% / < 1%", "needs GOOGLE_API_KEY", NOT_RUN],
+        gemini_row(),
         ["Triage degraded mode (keyword extractor)", "under-triage < 1%",
          f"agreement {kw.agreement:.0%}, under-triage {kw.under_triage_rate:.1%} (95% upper bound "
          f"{kw.under_triage_upper_95:.1%}), over-triage {len(kw.over_triaged)}", under_triage_status(kw)],
