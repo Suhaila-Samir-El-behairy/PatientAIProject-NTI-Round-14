@@ -24,8 +24,13 @@ class CalendarBackend(Protocol):
     clock: Clock          # "now" in that zone (tests pass a fixed clock)
 
     def find_slots(self, specialty: str, window_start: datetime, window_end: datetime,
-                   limit: int = 3, holder: str | None = None) -> list[Slot]:
-        """Free slots starting inside the window, earliest first. Skip slots held for another holder."""
+                   limit: int = 3, holder: str | None = None, doctor_id: str | None = None) -> list[Slot]:
+        """Free slots starting inside the window, earliest first. Skip slots held for another holder.
+        ``doctor_id``: only that doctor's slots."""
+        ...
+
+    def list_doctors(self, specialty: str) -> list[dict]:
+        """The specialty's doctors as ``{"doctor_id", "name", "name_ar"}`` (rescheduling "with Dr. ...")."""
         ...
 
     def hold(self, slot_ids: list[str], holder: str, minutes: float = 5) -> None:

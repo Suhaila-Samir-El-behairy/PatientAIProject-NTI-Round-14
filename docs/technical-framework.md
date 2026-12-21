@@ -1166,11 +1166,21 @@ lives in `apps/channels/chat_apps.py`.
     without a booking; a slot taken meanwhile, or a choice after 30 minutes, asks the patient to start again. The
     reminder moves to the new booking (`moved_from` / `moved_to`); if the new time is already inside the reminder
     window, the reply is the reminder and no second one is sent. Audited as `appointment_rescheduled`.
-  - *Picking a day.* After the list, the patient can name a day instead of a number: a weekday in English or
-    Egyptian Arabic (the next one, today included; "next", "يوم" and "الجاي" are ignored), today / tomorrow /
-    the day after (`النهارده`, `بكرة`, `بعد بكرة`) or a day/month date (`parse_day`). The free times that day
-    replace the offer and its holds. A day with no free time, a day past the 14-day window or an unreadable day
-    leaves the earlier offer as it was and says so. On WhatsApp the day is typed or said in a voice note while no
+  - *Asking for a day, a time or a doctor* (`apps/channels/preferences.py`, `parse_wish`). After the list, the
+    patient can say what they want instead of a number, in English or Egyptian Arabic, in any mix:
+    - a day: a weekday (the next one, today included), today / tomorrow / the day after (`النهارده`, `بكرة`,
+      `بعد بكرة`), or a day/month date;
+    - a time of day: `after 5 pm`, `before 12`, `at 10:30`, `4 م`, `الساعة 10 الصبح`, or morning (before 12),
+      afternoon (12-5 pm, `بعد الضهر`) and evening (after 5 pm, `بالليل`). An hour from 1 to 7 with no am/pm is
+      taken as pm, since clinics run 8 am to 8 pm;
+    - a doctor of the same clinic, by first or last name, with or without "Dr." / `دكتور` / `د.`
+      (`CalendarBackend.list_doctors`; slots are then searched with `find_slots(..., doctor_id=)`).
+
+    Every word must be understood or be a filler word ("on", "please", `يوم`, `مع`), so an ordinary sentence such
+    as "I have had pain since Tuesday" is not taken for a request and goes to the conversation. Matching times are
+    searched day by day over the 14 days (or on the one day named) and replace the offer and its holds. No match,
+    a day past the window, or a doctor of another clinic (the reply names this clinic's doctors) leaves the
+    earlier offer as it was and says so. The options name the doctor. On WhatsApp the day is typed or said in a voice note while no
     conversation is open; by SMS it can also come in one message (`CHANGE <id> Tuesday`).
   - *Templates.* `scripts/whatsapp_templates.py` shows, submits and checks the template (Arabic and English).
     Nothing is sent until Meta approves it and `WHATSAPP_REMINDERS` is on. The metric

@@ -44,9 +44,16 @@ from typing import Literal
 from apps.agents.shared.audit import AuditLog
 from apps.agents.shared.backends import CalendarBackend
 from apps.agents.shared.calendar import Appointment, SlotUnavailableError
-from apps.agents.shared.prompts import _AR_DAYS, format_when
+from apps.agents.shared.prompts import format_when
 from apps.channels.chat_apps import lang_key
 from apps.channels.messaging import MessageSender, sms_segments, to_e164
+from apps.channels.preferences import (  # noqa: F401 (parse_day re-exported)
+    Wish,
+    describe,
+    format_day,
+    parse_day,
+    parse_wish,
+)
 
 log = logging.getLogger(__name__)
 
@@ -92,33 +99,43 @@ NEW_TIMES = {
     "ar": "{header}:\n{options}\n{how} ميعادك الحالي محجوز لحد ما تختار.",
 }
 HEADER = {
-    "en": {"any": "Other times for appointment {ref}", "day": "Free times on {day} for appointment {ref}"},
-    "ar": {"any": "مواعيد تانية بدل ميعادك {ref}", "day": "المواعيد الفاضية يوم {day} بدل ميعادك {ref}"},
+    "en": {"any": "Other times for appointment {ref}", "wish": "Free times {wish} for appointment {ref}"},
+    "ar": {"any": "مواعيد تانية بدل ميعادك {ref}", "wish": "المواعيد الفاضية {wish} بدل ميعادك {ref}"},
 }
 HOW = {
-    "sms": {"en": "Reply 1, 2 or 3 within 30 minutes, or another day (e.g. Tuesday or 16/12).",
-            "ar": "ابعت 1 أو 2 أو 3 خلال نص ساعة، أو ابعت يوم تاني (زي التلات أو 16/12)."},
-    "whatsapp": {"en": "Tap the number you want within 30 minutes, or type another day (e.g. Tuesday or 16/12).",
-                 "ar": "دوس على رقم الميعاد خلال نص ساعة، أو اكتب يوم تاني (زي التلات أو 16/12)."},
+    "sms": {"en": "Reply 1, 2 or 3 within 30 minutes, or another day, time or doctor (e.g. Tuesday, after 5 pm, "
+                  "a doctor's name).",
+            "ar": "ابعت 1 أو 2 أو 3 خلال نص ساعة، أو ابعت يوم أو وقت أو دكتور تاني (زي التلات، بعد 5، اسم الدكتور)."},
+    "whatsapp": {"en": "Tap the number you want within 30 minutes, or type another day, time or doctor (e.g. "
+                       "Tuesday, after 5 pm, a doctor's name).",
+                 "ar": "دوس على رقم الميعاد خلال نص ساعة، أو اكتب يوم أو وقت أو دكتور تاني "
+                       "(زي التلات، بعد 5، اسم الدكتور)."},
 }
 ANOTHER_DAY = {
-    "sms": {"en": "Reply another day (e.g. Tuesday or 16/12), or CHANGE {ref} for the earliest times.",
-            "ar": "ابعت يوم تاني (زي التلات أو 16/12)، أو تغيير {ref} عشان أقرب المواعيد."},
-    "whatsapp": {"en": "Type another day (e.g. Tuesday or 16/12), or tap Change time on the reminder for the "
-                       "earliest times.",
-                 "ar": "اكتب يوم تاني (زي التلات أو 16/12)، أو دوس على تغيير الميعاد في التذكير عشان أقرب المواعيد."},
+    "sms": {"en": "Reply another day, time or doctor (e.g. Tuesday, after 5 pm, a doctor's name), or CHANGE {ref} "
+                  "for the earliest times.",
+            "ar": "ابعت يوم أو وقت أو دكتور تاني (زي التلات، بعد 5، اسم الدكتور)، أو تغيير {ref} عشان أقرب المواعيد."},
+    "whatsapp": {"en": "Type another day, time or doctor (e.g. Tuesday, after 5 pm, a doctor's name), or tap Change "
+                       "time on the reminder for the earliest times.",
+                 "ar": "اكتب يوم أو وقت أو دكتور تاني (زي التلات، بعد 5، اسم الدكتور)، أو دوس على تغيير الميعاد "
+                       "في التذكير عشان أقرب المواعيد."},
 }
-NO_DAY_TIMES = {
-    "en": "Sorry, there are no free times on {day}. Your appointment {ref} stays booked. {again}",
-    "ar": "للأسف مفيش مواعيد فاضية يوم {day}. ميعادك {ref} لسه محجوز. {again}",
+NO_WISH_TIMES = {
+    "en": "Sorry, there are no free times {wish}{within}. Your appointment {ref} stays booked. {again}",
+    "ar": "للأسف مفيش مواعيد فاضية {wish}{within}. ميعادك {ref} لسه محجوز. {again}",
 }
+WITHIN = {"en": " in the next {days} days", "ar": " في الـ {days} يوم الجايين"}
 DAY_OUT_OF_RANGE = {
     "en": "Please choose a day from today to {last}. Your appointment {ref} stays booked. {again}",
     "ar": "ياريت تختار يوم من النهارده لحد {last}. ميعادك {ref} لسه محجوز. {again}",
 }
-DAY_UNCLEAR = {
-    "en": "I couldn't read the day. Your appointment {ref} stays booked. {again}",
-    "ar": "مقدرتش أفهم اليوم. ميعادك {ref} لسه محجوز. {again}",
+DOCTOR_UNKNOWN = {
+    "en": "{name} does not work in this clinic. Its doctors are {doctors}. Your appointment {ref} stays booked. {again}",
+    "ar": "{name} مش في العيادة دي. دكاترة العيادة: {doctors}. ميعادك {ref} لسه محجوز. {again}",
+}
+WISH_UNCLEAR = {
+    "en": "I couldn't read the day or time. Your appointment {ref} stays booked. {again}",
+    "ar": "مقدرتش أفهم اليوم أو الوقت. ميعادك {ref} لسه محجوز. {again}",
 }
 NO_TIMES = {
     "en": ("Sorry, there are no other free times in the next {days} days. Your appointment {ref} on {when} stays "
@@ -175,56 +192,6 @@ def parse_sms_command(text: str) -> tuple[Action, str] | None:
     word = m.group(1).lower()
     action = next(a for a, words in _SMS_WORDS.items() if word in words)
     return action, m.group(2).upper()
-
-
-_WEEKDAYS: dict[str, int] = {   # Monday = 0, as datetime.weekday()
-    **dict.fromkeys(("monday", "mon", "الاثنين", "الإثنين", "الأثنين", "الاتنين", "اتنين", "اثنين"), 0),
-    **dict.fromkeys(("tuesday", "tue", "tues", "الثلاثاء", "الثلاثا", "التلات", "التلاتاء", "تلات", "ثلاثاء"), 1),
-    **dict.fromkeys(("wednesday", "wed", "الأربعاء", "الاربعاء", "الأربع", "الاربع", "اربع", "أربع", "اربعاء"), 2),
-    **dict.fromkeys(("thursday", "thu", "thur", "thurs", "الخميس", "خميس"), 3),
-    **dict.fromkeys(("friday", "fri", "الجمعة", "الجمعه", "جمعة", "جمعه"), 4),
-    **dict.fromkeys(("saturday", "sat", "السبت", "سبت"), 5),
-    **dict.fromkeys(("sunday", "sun", "الأحد", "الاحد", "الحد", "حد", "أحد", "احد"), 6),
-}
-_RELATIVE = {**dict.fromkeys(("today", "النهارده", "النهاردة", "اليوم"), 0),
-             **dict.fromkeys(("tomorrow", "بكرة", "بكره", "غدا", "غدًا"), 1),
-             **dict.fromkeys(("day after tomorrow", "after tomorrow", "بعد بكرة", "بعد بكره"), 2)}
-_FILLER = re.compile(r"^(?:on|next|this|يوم|في)\s+|\s+(?:please|الجاي|الجاية|الجايه|لو سمحت|من فضلك)$")
-_DATE = re.compile(r"^(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{2}|\d{4}))?$")
-
-
-def parse_day(text: str, today: date) -> date | None:
-    """A day the patient names: 'Tuesday', 'التلات الجاي', 'tomorrow', 'بكرة', '16/12' (day/month).
-    Weekdays mean the next one, today included. ``None`` if it is not a day."""
-    t = (text or "").strip().lower().translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")).strip(" .!؟?")
-    for _ in range(3):
-        t = _FILLER.sub("", t).strip()
-    if t in _RELATIVE:
-        return today + timedelta(days=_RELATIVE[t])
-    if t in _WEEKDAYS:
-        return today + timedelta(days=(_WEEKDAYS[t] - today.weekday()) % 7)
-    m = _DATE.match(t)
-    if m:
-        d, mo, y = int(m.group(1)), int(m.group(2)), m.group(3)
-        year = (int(y) + 2000 if len(y) == 2 else int(y)) if y else today.year
-        try:
-            day = date(year, mo, d)
-        except ValueError:
-            return None
-        if not y and day < today:
-            try:
-                day = date(year + 1, mo, d)          # "5/1" said in December is next January
-            except ValueError:
-                return None
-        return day
-    return None
-
-
-def format_day(d: date, lang: str) -> str:
-    """'Tue 16 Dec' / 'الثلاثاء 16/12'."""
-    if lang == "en":
-        return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}"
-    return f"{_AR_DAYS[d.weekday()]} {d.day}/{d.month}"
 
 
 def parse_sms_choice(text: str) -> int | None:
@@ -424,42 +391,68 @@ class ReminderService:
         return f"reschedule:{appointment_id}"
 
     def new_times(self, appointment_id: str, sender: str, fallback_language: str | None = None,
-                  day: date | str | None = None) -> tuple[str, int]:
+                  wish: str | Wish | date | None = None, strict: bool = False) -> tuple[str, int] | None:
         """The patient asked to change the time: hold up to 3 free times in the same specialty and
-        list them. ``day``: only that day (a date, or the patient's words for it). Returns (the
-        reply, the number of options). The booking is not touched yet; if a named day has no free
-        time, an earlier offer stays as it was."""
+        list them. ``wish``: what they asked for (a day, a time of day, a doctor), as their words
+        (``parse_wish``) or already parsed. Returns (the reply, the number of options). The booking
+        is not touched yet, and if nothing matches the wish an earlier offer stays as it was.
+        ``strict``: words that are not a wish return ``None`` (an ordinary message, not a reply)."""
         appt, r, lang, refused = self._active(appointment_id, sender, fallback_language)
         if refused:
-            return refused, 0
+            return None if strict else (refused, 0)
         now, holder, tz = self.now(), self._holder(appointment_id), self.calendar.tz
-        start, end = now + self.slot_lead, now + timedelta(days=RESCHEDULE_DAYS)
+        today, last = now.astimezone(tz).date(), (now + timedelta(days=RESCHEDULE_DAYS)).astimezone(tz).date()
         again = ANOTHER_DAY[r["channel"]][lang].format(ref=appointment_id)
-        if isinstance(day, str):
-            day = parse_day(day, now.astimezone(tz).date())
-            if day is None:
-                return DAY_UNCLEAR[lang].format(ref=appointment_id, again=again), 0
-        if day is not None:
-            if not now.astimezone(tz).date() <= day <= end.astimezone(tz).date():
-                last = format_day(end.astimezone(tz).date(), lang)
-                return DAY_OUT_OF_RANGE[lang].format(last=last, ref=appointment_id, again=again), 0
-            start = max(start, datetime.combine(day, time.min, tz))
-            end = min(end, datetime.combine(day, time.max, tz))
-        slots = [s for s in self.calendar.find_slots(appt.slot.specialty, start, end, limit=4, holder=holder)
-                 if s.start != appt.slot.start][:3]       # the same time with another doctor is no change
-        if not slots and day is not None:
-            return NO_DAY_TIMES[lang].format(day=format_day(day, lang), ref=appointment_id, again=again), 0
+        doctors = self.calendar.list_doctors(appt.slot.specialty)
+        if isinstance(wish, date):
+            wish = Wish(day=wish)
+        elif isinstance(wish, str):
+            wish = parse_wish(wish, today, doctors)
+            if wish is None:
+                return None if strict else (WISH_UNCLEAR[lang].format(ref=appointment_id, again=again), 0)
+        wish = wish or Wish()
+        if wish.doctor_name:
+            listed = " / ".join(_doctor_label(d, lang) for d in doctors)
+            return DOCTOR_UNKNOWN[lang].format(name=_title(wish.doctor_name, lang), doctors=listed, ref=appointment_id,
+                                               again=again), 0
+        if wish.day and not today <= wish.day <= last:
+            return DAY_OUT_OF_RANGE[lang].format(last=format_day(last, lang), ref=appointment_id, again=again), 0
+
+        slots = self._search(appt, wish, now, last, holder)
+        doctor = next((d for d in doctors if d["doctor_id"] == wish.doctor_id), None)
+        said = describe(wish, lang, _doctor_label(doctor, lang) if doctor else None)
+        if not slots and wish:
+            within = "" if wish.day else WITHIN[lang].format(days=RESCHEDULE_DAYS)
+            return NO_WISH_TIMES[lang].format(wish=said, within=within, ref=appointment_id, again=again), 0
         if not slots:
             when = format_when(appt.slot.start.astimezone(tz), lang)
             return NO_TIMES[lang].format(days=RESCHEDULE_DAYS, ref=appointment_id, when=when), 0
         self.calendar.hold([s.slot_id for s in slots], holder, minutes=RESCHEDULE_HOLD.total_seconds() / 60)
         self.calendar.set_reminder(appointment_id, {**r, "reschedule": {
             "options": [s.slot_id for s in slots], "expires": (now + RESCHEDULE_HOLD).isoformat()}})
-        options = "\n".join(f"{i}. {format_when(s.start.astimezone(self.calendar.tz), lang)}"
-                            for i, s in enumerate(slots, 1))
-        header = (HEADER[lang]["day"].format(day=format_day(day, lang), ref=appointment_id) if day
+        options = "\n".join(
+            f"{i}. {format_when(s.start.astimezone(tz), lang)} - "
+            f"{s.doctor_name_ar if lang == 'ar' else s.doctor_name}" for i, s in enumerate(slots, 1))
+        header = (HEADER[lang]["wish"].format(wish=said, ref=appointment_id) if wish
                   else HEADER[lang]["any"].format(ref=appointment_id))
         return NEW_TIMES[lang].format(header=header, options=options, how=HOW[r["channel"]][lang]), len(slots)
+
+    def _search(self, appt: Appointment, wish: Wish, now: datetime, last: date, holder: str) -> list:
+        """Up to 3 free slots matching the wish, earliest first, day by day over the window. The
+        appointment's own time (even with another doctor) is no change, so it is left out."""
+        tz, found = self.calendar.tz, []
+        day = wish.day or now.astimezone(tz).date()
+        while day <= (wish.day or last) and len(found) < 3:
+            lo = max(now + self.slot_lead, datetime.combine(day, wish.after or time.min, tz))
+            hi = datetime.combine(day, wish.before or time.max, tz)
+            if wish.before:
+                hi -= timedelta(microseconds=1)              # "before 12": a slot starting at 12 is not
+            if lo <= hi:
+                found += [s for s in self.calendar.find_slots(appt.slot.specialty, lo, hi, limit=4, holder=holder,
+                                                              doctor_id=wish.doctor_id)
+                          if s.start != appt.slot.start]
+            day += timedelta(days=1)
+        return found[:3]
 
     def pending_choice(self, sender: str) -> str | None:
         """The booking this sender was offered new times for, up to a day after the offer lapsed (so a
@@ -509,3 +502,12 @@ class ReminderService:
 
 def _without_offer(r: dict) -> dict:
     return {k: v for k, v in r.items() if k != "reschedule"}
+
+
+def _doctor_label(d: dict, lang: str) -> str:
+    return d["name_ar"] if lang == "ar" else d["name"]
+
+
+def _title(name: str, lang: str) -> str:
+    """The name the patient gave, as a doctor's name: 'smith' -> 'Dr. Smith', 'سامي' -> 'د. سامي'."""
+    return f"Dr. {name.title()}" if lang == "en" else f"د. {name}"

@@ -307,3 +307,108 @@ def test_parse_day():
     assert rem.format_day(date(2026, 6, 16), "ar") == "الثلاثاء 16/6"
     assert rem.parse_change_day("CHANGE a00001 next Tuesday") == ("A00001", "next Tuesday")
     assert rem.parse_change_day("CHANGE A00001") is None
+
+
+# --------------------------------------------------------------------------- #
+# A time of day and/or a doctor. General practice: Dr. Hany Fawzy 9:00-15:00 Sun-Thu,
+# Dr. Rania Selim 12:00-20:00 Sun-Thu and 10:00-14:00 on Saturday.
+# --------------------------------------------------------------------------- #
+async def ask(ch, appt_id, *texts):
+    await ch.handle_inbound(ME, f"CHANGE {appt_id}", "SM0")
+    out = None
+    for i, t in enumerate(texts, 1):
+        out = await ch.handle_inbound(ME, t, f"SMw{i}")
+    return out
+
+
+async def test_after_a_time(sms):
+    ch, appt_id = sms
+    twiml = await ask(ch, appt_id, "after 5 pm")
+    assert f"Free times after 5 PM for appointment {appt_id}" in twiml
+    slots = offered(ch, appt_id)
+    assert len(slots) == 3 and all(s.start.hour >= 17 for s in slots)
+    assert "Dr. Rania Selim" in twiml                                # the options name the doctor
+
+
+async def test_before_a_time_excludes_that_hour(sms):
+    ch, appt_id = sms
+    await ask(ch, appt_id, "before 10")
+    slots = offered(ch, appt_id)
+    assert slots and all(s.start.hour < 10 for s in slots)
+    assert ch.cal.get_appointment(appt_id).slot.start not in {s.start for s in slots}
+
+
+async def test_day_and_part_of_day(sms):
+    ch, appt_id = sms
+    twiml = await ask(ch, appt_id, "Tuesday morning")
+    assert "Free times on Tue 16 Jun in the morning" in twiml
+    assert all(s.start.date().isoformat() == "2026-06-16" and s.start.hour < 12 for s in offered(ch, appt_id))
+
+
+async def test_a_doctor(sms):
+    ch, appt_id = sms
+    twiml = await ask(ch, appt_id, "Dr Rania")
+    assert "Free times with Dr. Rania Selim" in twiml
+    assert {s.doctor_id for s in offered(ch, appt_id)} == {"D002"}
+    assert "Done." in await ch.handle_inbound(ME, "1", "SMx")
+    moved = ch.cal.get_appointment(ch.cal.get_appointment(appt_id).reminder["moved_to"])
+    assert moved.slot.doctor_id == "D002"
+
+
+async def test_arabic_day_time_and_doctor_together(sms):
+    ch, appt_id = sms
+    twiml = await ask(ch, appt_id, "التلات بعد 5 مع دكتورة رانيا")
+    assert "Free times on Tue 16 Jun after 5 PM with Dr. Rania Selim" in twiml   # the reminder is English
+    slots = offered(ch, appt_id)
+    assert slots and all(s.start.date().isoformat() == "2026-06-16" and s.start.hour >= 17
+                         and s.doctor_id == "D002" for s in slots)
+
+
+async def test_everything_in_one_change_message(sms):
+    ch, appt_id = sms
+    twiml = await ch.handle_inbound(ME, f"CHANGE {appt_id} Dr Hany after 2", "SM1")
+    assert "Free times after 2 PM with Dr. Hany Fawzy" in twiml
+    assert all(s.doctor_id == "D001" and s.start.hour >= 14 for s in offered(ch, appt_id))
+
+
+async def test_a_doctor_from_another_clinic(sms):
+    ch, appt_id = sms
+    await ch.handle_inbound(ME, f"CHANGE {appt_id}", "SM1")
+    before = offered(ch, appt_id)
+    twiml = await ch.handle_inbound(ME, "with dr smith", "SM2")
+    assert "Dr. Smith does not work in this clinic" in twiml
+    assert "Dr. Hany Fawzy / Dr. Rania Selim" in twiml and "stays booked" in twiml
+    assert offered(ch, appt_id) == before
+
+
+async def test_no_time_matching(sms):
+    ch, appt_id = sms
+    await ch.handle_inbound(ME, f"CHANGE {appt_id}", "SM1")
+    before = offered(ch, appt_id)
+    twiml = await ch.handle_inbound(ME, "after 9 pm", "SM2")           # every clinic is closed by then
+    assert "no free times after 9 PM in the next 14 days" in twiml
+    twiml = await ch.handle_inbound(ME, "Saturday morning Dr Hany", "SM3")   # he does not work Saturdays
+    assert "no free times on Sat 20 Jun in the morning with Dr. Hany Fawzy" in twiml
+    assert "in the next 14 days" not in twiml
+    assert offered(ch, appt_id) == before
+
+
+async def test_a_sentence_is_not_a_wish(sms):
+    ch, appt_id = sms
+    await ch.handle_inbound(ME, f"CHANGE {appt_id}", "SM1")
+    before = offered(ch, appt_id)
+    await ch.handle_inbound(ME, "I have had pain since Tuesday", "SM2")
+    assert ch.store.get("sms-SM2") is not None                      # a conversation, not a new offer
+    assert offered(ch, appt_id) == before
+
+
+async def test_whatsapp_typed_time_of_day(wa_setup):  # noqa: F811
+    c = wa_setup()
+    appt_id = await wa_opted_in(c)
+    await c.handle_payload(payload(template_tap(f"remind:change:{appt_id}")))
+    from tests.integration.test_whatsapp import message
+    await c.handle_payload(payload(message("evening with Dr Rania")))
+    body = c.api.sent[-1]["interactive"]["body"]["text"]
+    assert body.startswith(f"Free times in the evening with Dr. Rania Selim for appointment {appt_id}")
+    opts = c.calendar.get_appointment(appt_id).reminder["reschedule"]["options"]
+    assert all(c.calendar.get_slot(s).start.hour >= 17 and s.startswith("D002") for s in opts)

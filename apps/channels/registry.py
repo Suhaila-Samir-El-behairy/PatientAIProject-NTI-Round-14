@@ -57,7 +57,7 @@ def describe(s: Settings | None = None) -> dict[str, Any]:
             {"name": "sms", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /sms/incoming",
              "reminders": ({"hours_before": s.reminder_hours_before, "sent_by": sms_provider,
                             "offered_on": ["chat", "web_voice", "voice", "sms", "telegram"],
-                            "replies": ["CONFIRM <ref>", "CHANGE <ref> [day]", "CANCEL <ref>"]} if s.sms_reminders else None)},
+                            "replies": ["CONFIRM <ref>", "CHANGE <ref> [day, time or doctor]", "CANCEL <ref>"]} if s.sms_reminders else None)},
             {"name": "voice", "enabled": webhooks, "provider": "twilio", "endpoint": "POST /voice/incoming",
              "speech_to_text": s.voice_asr, "text_to_speech": s.voice_tts},
             {"name": "web_voice", "enabled": True, "endpoint": "GET /voice-web",

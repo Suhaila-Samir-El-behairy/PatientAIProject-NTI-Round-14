@@ -14,7 +14,6 @@ from apps.channels.conversations import Conversations
 from apps.channels.reminders import (
     ReminderService,
     parse_change_day,
-    parse_day,
     parse_sms_choice,
     parse_sms_command,
 )
@@ -58,9 +57,10 @@ class SmsChannel:
         return str(resp)
 
     def _reminder_reply(self, phone: str, body: str) -> str | None:
-        """"CONFIRM A00001" / "CHANGE A00001" / "CHANGE A00001 Tuesday" / "CANCEL A00001"; after new
-        times were offered, "1"-"3" to pick one or a day ("Tuesday", "16/12") for times that day.
-        ``None``: not about a reminder, so it goes to the conversation."""
+        """"CONFIRM A00001" / "CHANGE A00001" / "CHANGE A00001 Tuesday after 5" / "CANCEL A00001";
+        after new times were offered, "1"-"3" to pick one, or a day, time or doctor ("Tuesday",
+        "after 5 pm", "Dr. Hany", "بكرة الصبح") for other times. ``None``: not about a reminder, so
+        it goes to the conversation."""
         lang = "en" if body.strip()[:1].isascii() else "ar"
         command = parse_sms_command(body)
         if command:
@@ -70,18 +70,18 @@ class SmsChannel:
             return self.reminders.answer(ref, phone, action, fallback_language=lang)
         change_day = parse_change_day(body)
         if change_day:
-            ref, day = change_day
-            return self.reminders.new_times(ref, phone, fallback_language=lang, day=day)[0]
-        choice = parse_sms_choice(body)
-        day = None if choice else parse_day(body, self.reminders.now().astimezone(self.reminders.calendar.tz).date())
-        if (choice is None and day is None) or self._in_conversation(phone):   # it may answer the assistant
+            ref, wish = change_day
+            return self.reminders.new_times(ref, phone, fallback_language=lang, wish=wish)[0]
+        if self._in_conversation(phone):              # a number or a day may answer the assistant's question
             return None
         ref = self.reminders.pending_choice(phone)
         if not ref:
             return None
+        choice = parse_sms_choice(body)
         if choice:
             return self.reminders.move(ref, phone, choice, fallback_language=lang)
-        return self.reminders.new_times(ref, phone, fallback_language=lang, day=day)[0]
+        found = self.reminders.new_times(ref, phone, fallback_language=lang, wish=body, strict=True)
+        return found[0] if found else None           # not a day, time or doctor: a new conversation
 
     def _in_conversation(self, phone: str) -> bool:
         store = self.conversations.store

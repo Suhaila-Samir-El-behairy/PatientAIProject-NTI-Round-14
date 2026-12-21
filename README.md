@@ -167,8 +167,9 @@ Only those who tap **Remind me** get one, as WhatsApp's business policy requires
 `REMINDER_HOURS_BEFORE` hours (default 24) before the visit. It shows the day and time, the place and the
 booking number, but no doctor, clinic type or symptoms. It has three buttons: **I'll be there**, **Change time**
 and **Cancel appointment**. Cancelling frees the slot for someone else. **Change time** shows up to three other
-free times in the same clinic type over the next two weeks, held for 30 minutes; the patient can also type a day
-("Tuesday", "التلات", "tomorrow", "16/12") to see the free times that day. Tapping a time books it and only then
+free times in the same clinic type over the next two weeks, held for 30 minutes. The patient can also type a day, a
+time of day and/or a doctor ("Tuesday", "after 5 pm", "بكرة الصبح", "Dr. Rania", "التلات بعد 5 مع دكتورة رانيا") to
+see matching free times. Tapping a time books it and only then
 cancels the old booking, and the reminder moves to the new time. A reminder is sent outside WhatsApp's 24-hour reply
 window, so it must use a message template that Meta has approved:
 
@@ -191,8 +192,8 @@ hours before the visit, in their language, and holds the hospital, the day and t
 number, within 2 SMS segments. It never names the doctor, the clinic type or symptoms. The patient replies from
 the same number: `CONFIRM A00012` (or `تأكيد A00012`) to confirm, `CANCEL A00012` (or `الغاء A00012`) to cancel
 and free the slot, or `CHANGE A00012` (or `تغيير A00012`) for up to three other times, held for 30 minutes.
-`CHANGE A00012 Tuesday`, or a day sent after the list (`Tuesday`, `بكرة`, `16/12`), shows the free times on that day
-instead. Replying `1`, `2` or `3` then moves the booking (if an SMS conversation with the assistant is open, the number or day goes to
+`CHANGE A00012 Tuesday after 5`, or a day, time or doctor sent after the list (`Tuesday`, `بكرة الصبح`, `after 5 pm`,
+`Dr. Hany`, `16/12`), shows the matching free times instead. Replying `1`, `2` or `3` then moves the booking (if an SMS conversation with the assistant is open, the number or day goes to
 that conversation instead). WhatsApp bookings get the
 WhatsApp reminder above instead. Reminders go through the same sender as booking confirmations: Twilio when it is
 configured, otherwise the in-memory outbox (`GET /admin/sms/outbox`).

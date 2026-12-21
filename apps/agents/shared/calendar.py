@@ -131,15 +131,15 @@ class MockCalendar:
                 del self._holds[k]
 
     def find_slots(self, specialty: str, window_start: datetime, window_end: datetime,
-                   limit: int = 3, holder: str | None = None) -> list[Slot]:
+                   limit: int = 3, holder: str | None = None, doctor_id: str | None = None) -> list[Slot]:
         """Free slots for ``specialty`` starting inside the window, earliest first.
-        Slots held for another session (``hold``) are skipped."""
+        Slots held for another session (``hold``) are skipped. ``doctor_id``: that doctor only."""
         found: list[Slot] = []
         day = window_start.astimezone(self.tz).date()
         last_day = window_end.astimezone(self.tz).date()
         while day <= last_day:
             for doc in self.doctors.values():
-                if doc["specialty"] != specialty:
+                if doc["specialty"] != specialty or (doctor_id and doc["doctor_id"] != doctor_id):
                     continue
                 found.extend(s for s in self._slots_for_day(doc, day)
                              if window_start <= s.start <= window_end
@@ -156,6 +156,11 @@ class MockCalendar:
             if len(picked) == limit:
                 break
         return picked
+
+    def list_doctors(self, specialty: str) -> list[dict]:
+        """The doctors of one specialty: ``{"doctor_id", "name", "name_ar"}`` (for "with Dr. ...")."""
+        return [{"doctor_id": d["doctor_id"], "name": d["name"], "name_ar": d.get("name_ar", d["name"])}
+                for d in self.doctors.values() if d["specialty"] == specialty]
 
     def get_slot(self, slot_id: str) -> Slot | None:
         doctor_id, stamp = slot_id.rsplit("-", 1)

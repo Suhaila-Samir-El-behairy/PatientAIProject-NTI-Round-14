@@ -47,10 +47,15 @@ class ListCalendar:
         self.booked: dict[str, Appointment] = {}
         self.held: dict[str, str] = {}
 
-    def find_slots(self, specialty, window_start, window_end, limit=3, holder=None):
+    def find_slots(self, specialty, window_start, window_end, limit=3, holder=None, doctor_id=None):
         free = [s for s in self.slots.values() if s.specialty == specialty and window_start <= s.start <= window_end
+                and (doctor_id is None or s.doctor_id == doctor_id)
                 and s.slot_id not in {a.slot.slot_id for a in self.booked.values()}]
         return sorted(free, key=lambda s: s.start)[:limit]
+
+    def list_doctors(self, specialty):
+        return list({s.doctor_id: {"doctor_id": s.doctor_id, "name": s.doctor_name, "name_ar": s.doctor_name_ar}
+                     for s in self.slots.values() if s.specialty == specialty}.values())
 
     def hold(self, slot_ids, holder, minutes=5):
         self.held.update(dict.fromkeys(slot_ids, holder))
